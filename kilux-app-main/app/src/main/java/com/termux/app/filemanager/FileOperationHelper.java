@@ -119,6 +119,7 @@ public class FileOperationHelper {
     }
 
     public static String formatSize(long bytes) {
+        if (bytes <= 0) return "0 B";
         if (bytes < 1024) return bytes + " B";
         int exp = (int) (Math.log(bytes) / Math.log(1024));
         String pre = "KMGTPE".charAt(exp - 1) + "";
