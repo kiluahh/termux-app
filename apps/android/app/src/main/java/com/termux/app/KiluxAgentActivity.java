@@ -831,6 +831,8 @@ public class KiluxAgentActivity extends AppCompatActivity
         updateJumpBottom();
         transcript.postDelayed(
             () -> KiluxScrollTrace.log("restoreScroll:settled", scrollSnapshot()), 64);
+        transcript.postDelayed(
+            () -> KiluxScrollTrace.log("restoreScroll:later", scrollSnapshot()), 400);
     }
 
     private void updateHistoryButton() {
