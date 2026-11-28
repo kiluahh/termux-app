@@ -117,8 +117,6 @@ public class KiluxAgentActivity extends AppCompatActivity
     private KiluxScrollController scroll;
     /** 阅读中浮在输入卡上方的「回到底部」（DSH 的 toBottom）。 */
     private View jumpBottom;
-    /** 每个会话上次看到的第一个可见行；-1 表示当时在底部（DSH 的 chatScroll 记忆）。 */
-    private final java.util.Map<String, Integer> scrollMemory = new java.util.HashMap<>();
     /** 一轮的流式状态机（DSH 的 event-projection + partial assistant / running tool）。 */
     private KiluxTurnStream stream;
     /** 流式行的节流重绘时钟（DSH 的 batch publication）。 */
@@ -729,13 +727,6 @@ public class KiluxAgentActivity extends AppCompatActivity
     }
 
     private void openSession(String id, String title) {
-        if (!session.isEmpty() && !session.equals(id) && transcript != null) {
-            RecyclerView.LayoutManager manager = transcript.getLayoutManager();
-            if (manager instanceof LinearLayoutManager) {
-                int first = ((LinearLayoutManager) manager).findFirstVisibleItemPosition();
-                scrollMemory.put(session, scroll.isFollowing() ? -1 : first);
-            }
-        }
         session = id;
         clearAttachments();
         items.clear();
@@ -788,7 +779,7 @@ public class KiluxAgentActivity extends AppCompatActivity
                 adapter.replace(pageItems);
                 emptyHint.setVisibility(pageItems.isEmpty() ? View.VISIBLE : View.GONE);
                 updateHistoryButton();
-                restoreScroll(id);
+                restoreScroll();
                 // 历史页已经由 /history 渲染；SSE 只接 tail，避免二次回放。
                 openStream(id, generation, page.liveAfter, true);
             }
@@ -820,7 +811,7 @@ public class KiluxAgentActivity extends AppCompatActivity
                 if (replayingSession) {
                     replayingSession = false;
                     adapter.endBatch();
-                    restoreScroll(id);
+                    restoreScroll();
                 }
                 Logger.logWarn(LOG_TAG, "SSE: " + message);
             }
@@ -829,28 +820,17 @@ public class KiluxAgentActivity extends AppCompatActivity
         else client.stream(id, after, listener);
     }
 
-    /** 回放完成后直接跳到上次位置；首次打开默认最后一条，不做从头的滚动动画。 */
-    private void restoreScroll(String id) {
-        Integer remembered = scrollMemory.get(id);
-        int size = adapter.size();
-        if (size == 0) {
-            scroll.setFollowing(true);
-            return;
-        }
-        int target = remembered == null || remembered < 0 ? size - 1 : remembered;
-        target = Math.max(0, Math.min(target, size - 1));
-        boolean follow = target >= size - 1;
-        scroll.setFollowing(follow);
-        if (follow) {
-            scroll.scrollToTail();
-            updateJumpBottom();
-            return;
-        }
-        int bounded = target;
-        transcript.post(() -> {
-            if (bounded < adapter.size()) transcript.scrollToPosition(bounded);
-            updateJumpBottom();
-        });
+    /**
+     * 回放完成后贴底。不要按“上次第一个可见行的下标”恢复：回放后行数/展开状态
+     * 可能不同，下标会落到思考块中间或消息顶部；会话一律从最新一条开始。
+     */
+    private void restoreScroll() {
+        scroll.setFollowing(true);
+        KiluxScrollTrace.log("restoreScroll", scrollSnapshot());
+        if (adapter.size() > 0) scroll.scrollToTail();
+        updateJumpBottom();
+        transcript.postDelayed(
+            () -> KiluxScrollTrace.log("restoreScroll:settled", scrollSnapshot()), 64);
     }
 
     private void updateHistoryButton() {
@@ -1322,7 +1302,7 @@ public class KiluxAgentActivity extends AppCompatActivity
                 if (turnRunning && runningStatus.getVisibility() != View.VISIBLE) {
                     startRunningRow(System.currentTimeMillis());
                 }
-                restoreScroll(session);
+                restoreScroll();
                 refreshSessions();
                 break;
             case "turn_end":
