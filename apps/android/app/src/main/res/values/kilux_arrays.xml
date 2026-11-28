@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 与 kilux-agent 的 MODEL_CHOICES 保持一致；deepseek-chat 已弃用，不再列出 -->
+    <string-array name="kilux_models">
+        <item>deepseek-v4.1-flash</item>
+        <item>deepseek-reasoner</item>
+    </string-array>
+</resources>

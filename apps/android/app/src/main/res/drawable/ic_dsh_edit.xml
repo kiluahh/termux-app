@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 取自 DSH artwork.ts 的 `edit-outline`。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16dp" android:height="16dp"
+    android:viewportWidth="16"
+    android:viewportHeight="16">
+    <path android:pathData="M8.85596 2.19971H4.19971C3.09514 2.19971 2.19971 3.09514 2.19971 4.19971V11.8003C2.19971 12.9049 3.09514 13.8003 4.19971 13.8003H11.8003C12.9049 13.8003 13.8003 12.9049 13.8003 11.8003V7.89893" android:strokeColor="#FF61666B" android:strokeWidth="1" android:fillColor="#00000000" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M7.7849 8.23878L13.888 2.13574" android:strokeColor="#FF61666B" android:strokeWidth="1" android:fillColor="#00000000" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

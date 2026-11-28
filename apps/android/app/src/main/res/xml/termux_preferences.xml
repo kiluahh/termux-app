@@ -1,0 +1,30 @@
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <Preference
+        app:title="@string/termux_debugging_preferences_title"
+        app:summary="@string/termux_debugging_preferences_summary"
+        app:fragment="com.termux.app.fragments.settings.termux.DebuggingPreferencesFragment"/>
+
+    <Preference
+        app:title="@string/termux_terminal_io_preferences_title"
+        app:summary="@string/termux_terminal_io_preferences_summary"
+        app:fragment="com.termux.app.fragments.settings.termux.TerminalIOPreferencesFragment"/>
+
+    <Preference
+        app:title="@string/termux_terminal_view_preferences_title"
+        app:summary="@string/termux_terminal_view_preferences_summary"
+        app:fragment="com.termux.app.fragments.settings.termux.TerminalViewPreferencesFragment"/>
+
+    <Preference
+        app:key="kilux_termux_mirror"
+        app:title="@string/termux_mirror_preferences_title"
+        app:summary="@string/termux_mirror_preferences_summary"
+        app:fragment="com.termux.app.fragments.settings.termux.KiluxTermuxMirrorPreferencesFragment"/>
+
+    <Preference
+        app:key="kilux_custom_keyboard"
+        app:title="@string/termux_custom_keyboard_preferences_title"
+        app:summary="@string/termux_custom_keyboard_preferences_summary"
+        app:fragment="com.termux.app.fragments.settings.termux.KiluxCustomKeyboardPreferencesFragment"/>
+
+</PreferenceScreen>

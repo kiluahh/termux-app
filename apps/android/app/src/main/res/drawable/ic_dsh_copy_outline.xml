@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 复制：两个圆角矩形（与 DSH copy-outline 同形，手写成等价轮廓）。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16dp" android:height="16dp" android:viewportWidth="16" android:viewportHeight="16">
+    <path android:pathData="M5.6 5.6C5.6 5.0 6.0 4.6 6.6 4.6H12.2C12.8 4.6 13.2 5.0 13.2 5.6V12.2C13.2 12.8 12.8 13.2 12.2 13.2H6.6C6.0 13.2 5.6 12.8 5.6 12.2Z"
+        android:strokeColor="#FF81858C" android:strokeWidth="1" android:fillColor="#00000000" android:strokeLineJoin="round" />
+    <path android:pathData="M10.4 4.2V3.4C10.4 2.8 10.0 2.4 9.4 2.4H3.8C3.2 2.4 2.8 2.8 2.8 3.4V10C2.8 10.6 3.2 11 3.8 11H4.8"
+        android:strokeColor="#FF81858C" android:strokeWidth="1" android:fillColor="#00000000" android:strokeLineCap="round" />
+</vector>

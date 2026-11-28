@@ -9,8 +9,11 @@ Kilux — a fork of Termux (Android terminal emulator + Linux environment), rena
 ## Build Commands
 
 **Before building, run `./version.sh` from repo root** to set the date-based version.
+`scripts/build-android.sh assembleDebug` now bumps the sequence automatically (set
+`KILUX_NO_VERSION_BUMP=1` to opt out); every build keeps `apps/android/app/build.gradle` and
+`apps/android/app/src/main/assets/kilux/VERSION` in sync from that single value.
 
-All gradle commands run from `kilux-app-main/`.
+All gradle commands run from `apps/android/`.
 
 ```bash
 # Debug build
@@ -30,6 +33,32 @@ ANDROID_NDK_HOME="C:/Users/inkre/AppData/Local/Android/Sdk/ndk/29.0.14206865" \
 # Incremental install to emulator
 adb -s emulator-5554 install -r app/build/outputs/apk/debug/termux-app_apt-android-7-debug_x86_64.apk
 ```
+
+From the repository root, the supported entry points are:
+
+```bash
+scripts/build-kilux-agent.sh          # cross-compile and copy kilux-agent into assets
+scripts/build-android.sh assembleDebug
+scripts/test.sh                       # Rust + Android unit tests
+```
+
+APK output directory (relative to repo root): `apps/android/app/build/outputs/apk/`
+
+## Repository Layout
+
+Kilux is a monorepo with two product units and shared support directories:
+
+| Path | Role |
+|---|---|
+| `apps/android/` | Android app and Termux modules (the only APK source) |
+| `crates/kilux-agent/` | Rust agent kernel, built as the `kilux-agent` binary and packaged into the APK assets |
+| `docs/` | Architecture, guides, agent protocol, reference screenshots, plans |
+| `tools/` | Demo provider, UI capture, emulator smoke tests |
+| `scripts/` | `build-android.sh`, `build-kilux-agent.sh`, `test.sh` |
+| `third_party/dsh-termux/` | Independent DSH-on-Termux installer, not part of the main build |
+
+Do not add new top-level application directories. Put runnable apps under `apps/`, reusable
+Rust code under `crates/`, and development-only helpers under `tools/`.
 
 ## Project Architecture
 
@@ -78,7 +107,8 @@ Five Gradle modules:
 - Added `BASED_ON` field in About page showing "Termux 0.118.0"
 - Added `KILUX_GITHUB_REPO_URL` constant for GitHub attribution
 - Top toolbar with hamburger menu opens session drawer
-- Terminal toolbar has 3 pages: extra keys → common symbols (14 symbol keys) → single-line text input
+- Terminal toolbar has 4 pages: custom keyboard (7×2 editable keys, leftmost) → extra keys → common symbols (14 symbol keys) → single-line text input; opens on the extra-keys page by default
+- Terminal settings: Termux mirror switcher (rewrites APT sources, then runs `apt-get update`) and Custom keyboard editor
 - Bottom toolbar divider (thin white line)
 - Default extra keys: SHIFT replaces `-`
 - Custom welcome message written to `$PREFIX/etc/motd` after bootstrap install
@@ -87,25 +117,10 @@ Five Gradle modules:
 - File manager: browse, multi-select, copy/move/delete/rename operations
 - Text editor: line number gutter, file open/save
 - Runtime CRLF filtering in TermuxInstaller: strips `\r` from scripts corrupted by Windows `core.autocrlf`
-- `.gitattributes`: enforces LF line endings for termux-api shell scripts
 
 ## Native Code
 
 - `app/src/main/cpp/`: NDK build (`Android.mk`), bootstrap extraction (`termux-bootstrap.c`), bootstrap zips for 4 architectures (aarch64, arm, i686, x86_64)
-
-## CI/CD
-
-`.github/workflows/` contains 6 workflows:
-- `debug_build.yml` — debug APK build
-- `attach_debug_apks_to_release.yml` — attach APKs to GitHub releases
-- `run_tests.yml` — run test suite
-- `dependency-submission.yml` — submit dependency graph
-- `gradle-wrapper-validation.yml` — validate Gradle wrapper
-- `trigger_library_builds_on_jitpack.yml` — trigger JitPack builds
-
-## Design Specs
-
-- `docs/superpowers/specs/` — feature design specifications; check before implementing related features
 
 ## Version Info
 
@@ -117,9 +132,13 @@ Date-based versioning (`YYYY.MM.DD.N`). Managed via `version.sh` at repo root.
 ./version.sh --dry-run    # Preview only, no changes
 ```
 
-- **versionName**: `YYYY.MM.DD.N` (e.g. `2026.05.20.1`) in `app/build.gradle`
+`version.sh` writes both the APK version (`apps/android/app/build.gradle`) and the kernel
+extraction trigger (`apps/android/app/src/main/assets/kilux/VERSION`). UI code must read
+`KiluxVersion.name()` / `BuildConfig.VERSION_NAME`, never a literal.
+
+- **versionName**: `YYYY.MM.DD.N` (e.g. `2026.05.20.1`) in `apps/android/app/build.gradle`
 - **versionCode**: `YYYYMMDDN` integer (e.g. `202605201`)
 - **Changelogs**: `changelogs/YYYY.MM.DD.N.md` — one file per version
 - Sequence N auto-increments by scanning existing changelogs for the current date
 - `TERMUX_APP_BASED_ON` in `TermuxConstants.java` — always keep in sync with upstream base version
-- `validateVersionName()` in `app/build.gradle` enforces the date format
+- `validateVersionName()` in `apps/android/app/build.gradle` enforces the date format

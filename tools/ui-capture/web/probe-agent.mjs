@@ -1,0 +1,20 @@
+import puppeteer from 'puppeteer-core';
+const [base] = process.argv.slice(2);
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox','--disable-gpu','--disable-dev-shm-usage'] });
+const page = await browser.newPage();
+await page.setViewport({ width: 430, height: 900, deviceScaleFactor: 2 });
+const errors = [];
+page.on('pageerror', (e) => errors.push('pageerror: ' + String(e)));
+page.on('requestfailed', (r) => errors.push('failed: ' + r.url()));
+page.on('response', (r) => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
+await page.goto(`${base}/kilux-app.html`, { waitUntil: 'networkidle2' });
+await new Promise((r) => setTimeout(r, 2500));
+const trigger = await page.evaluate(() => {
+  const hit = [...document.querySelectorAll('button')].find((n) => (n.getAttribute('aria-label') || '').includes('访问模式'));
+  if (!hit) return null;
+  const style = getComputedStyle(hit);
+  return { text: hit.textContent, html: hit.outerHTML.slice(0, 400), display: style.display, visibility: style.visibility, box: hit.getBoundingClientRect().toJSON() };
+});
+console.log('trigger:', JSON.stringify(trigger, null, 1));
+console.log('errors:', errors);
+await browser.close();

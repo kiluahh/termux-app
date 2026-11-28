@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 工作区分组行：文件夹图标 + 名称（DSH 侧栏按工作区分组）。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/kilux_group_row"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="16dp"
+    android:paddingTop="6dp"
+    android:paddingEnd="8dp"
+    android:paddingBottom="6dp">
+
+    <ImageView
+        android:id="@+id/kilux_group_icon"
+        android:layout_width="14dp"
+        android:layout_height="14dp"
+        android:src="@drawable/ic_dsh_folder_close" />
+
+    <TextView
+        android:id="@+id/kilux_group_name"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:textColor="@color/kilux_text"
+        android:textSize="13sp" />
+
+    <View
+        android:layout_width="0dp"
+        android:layout_height="1dp"
+        android:layout_weight="1" />
+
+    <!-- 工作区右侧动作：菜单（重命名/复制路径）与新会话（DSH 的 ProjectRow rowActions） -->
+    <ImageButton
+        android:id="@+id/kilux_group_menu"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="工作区操作"
+        android:padding="6dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_dsh_more_horizontal" />
+
+    <ImageButton
+        android:id="@+id/kilux_group_new"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:layout_marginStart="2dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="在此工作区新建会话"
+        android:padding="6dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_dsh_new_chat_outline" />
+</LinearLayout>

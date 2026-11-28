@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 确认/选择弹窗：DSH Modal 的 16dp 圆角页面底 + hairline 描边。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/kilux_page" />
+    <corners android:radius="16dp" />
+    <stroke android:width="0.5dp" android:color="@color/kilux_border_l3" />
+</shape>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 主按钮：DSH button-primary-fill（浅色 #0F1115 / 深色 #F9FAFB），文字用页面底色反白。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/kilux_text" />
+    <corners android:radius="12dp" />
+</shape>

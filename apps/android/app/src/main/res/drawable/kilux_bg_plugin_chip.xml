@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 能力 chip（原生可用）：DSH 的 bg-chip 填充 + 高 20dp 对应的 10dp 圆角。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/kilux_chip_bg" />
+    <corners android:radius="10dp" />
+</shape>

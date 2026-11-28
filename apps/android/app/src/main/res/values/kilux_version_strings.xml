@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 版本号只从 BuildConfig.VERSION_NAME 来；这里只定义带占位符的文案。 -->
+    <string name="kilux_current_version">当前版本：%1$s</string>
+</resources>

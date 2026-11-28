@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 侧栏导航行（插件/自动化任务/终端/设置）的按压反馈：
+     用 radius-md 12dp 的 mask 裁出水波纹，圆角与会话选中底色一致；
+     没有默认态填充，未按下时完全透明。 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/kilux_ripple">
+    <item android:id="@android:id/mask">
+        <shape android:shape="rectangle">
+            <solid android:color="#FFFFFFFF" />
+            <corners android:radius="12dp" />
+        </shape>
+    </item>
+</ripple>

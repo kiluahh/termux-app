@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 字号 stepper 的小箭头片：随主题（浅色白、深色 page），图标用 kilux_text。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/kilux_page" />
+    <corners android:radius="4dp" />
+</shape>

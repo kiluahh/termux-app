@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 设置输入框：白底 + 0.5dp border-l4 + radius-md 12dp，高 32dp。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/kilux_page" />
+    <corners android:radius="12dp" />
+    <stroke android:width="0.5dp" android:color="@color/kilux_border_l4" />
+</shape>

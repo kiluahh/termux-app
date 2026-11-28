@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="toolbar_background">#FF252526</color>
+    <!-- 终端顶栏固定深色，菜单按钮始终白色，不随 day/night 变 -->
+    <color name="terminal_toolbar_foreground">#FFFFFFFF</color>
+
+    <color name="file_icon_folder">#D4A853</color>
+    <color name="file_icon_text">#1565C0</color>
+    <color name="file_icon_image">#2E7D32</color>
+    <color name="file_icon_video">#C62828</color>
+    <color name="file_icon_other">#757575</color>
+</resources>

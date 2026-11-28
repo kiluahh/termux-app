@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="24dp"
+    android:paddingEnd="24dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="0dp">
+
+    <EditText
+        android:id="@+id/kilux_custom_key_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="@string/kilux_custom_keyboard_title_hint"
+        android:inputType="text"
+        android:maxLength="4"
+        android:singleLine="true" />
+
+    <EditText
+        android:id="@+id/kilux_custom_key_content"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="@string/kilux_custom_keyboard_content_hint"
+        android:inputType="text"
+        android:singleLine="true" />
+
+    <CheckBox
+        android:id="@+id/kilux_custom_key_auto_enter"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/kilux_custom_keyboard_auto_enter" />
+
+</LinearLayout>

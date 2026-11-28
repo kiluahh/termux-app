@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 选中的筛选 chip：DSH filterTabActive 的 interactive-bg-hover 填充 + radius-sm 8dp。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/kilux_row_active" />
+    <corners android:radius="8dp" />
+</shape>

@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 新建 / 编辑 Agent 预设的弹窗内容：标题、描述、角色设定、能力多选。
+     能力复选框由代码从 GET /v1/capabilities 的 session 分组生成，所以这里只留容器。 -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="20dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="4dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="标题"
+            android:textColor="@color/kilux_tertiary"
+            android:textSize="12sp" />
+
+        <EditText
+            android:id="@+id/kilux_preset_dialog_title"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_settings_input"
+            android:hint="例如：只读代码审查"
+            android:inputType="text"
+            android:maxLength="40"
+            android:maxLines="1"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:textColor="@color/kilux_text"
+            android:textColorHint="@color/kilux_tertiary"
+            android:textSize="14sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="描述"
+            android:textColor="@color/kilux_tertiary"
+            android:textSize="12sp" />
+
+        <EditText
+            android:id="@+id/kilux_preset_dialog_description"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_settings_input"
+            android:gravity="top|start"
+            android:hint="一句话说明这个模式适合什么任务"
+            android:inputType="textMultiLine"
+            android:maxLength="200"
+            android:maxLines="3"
+            android:minLines="2"
+            android:padding="12dp"
+            android:textColor="@color/kilux_text"
+            android:textColorHint="@color/kilux_tertiary"
+            android:textSize="14sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="角色设定"
+            android:textColor="@color/kilux_tertiary"
+            android:textSize="12sp" />
+
+        <EditText
+            android:id="@+id/kilux_preset_dialog_persona"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_settings_input"
+            android:gravity="top|start"
+            android:hint="注入系统提示词的一段话，例如：你是一名只读代码审查员，只挑问题不改文件。"
+            android:inputType="textMultiLine"
+            android:maxLines="8"
+            android:minLines="3"
+            android:padding="12dp"
+            android:textColor="@color/kilux_text"
+            android:textColorHint="@color/kilux_tertiary"
+            android:textSize="14sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="能力（会话插件）"
+            android:textColor="@color/kilux_tertiary"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/kilux_preset_dialog_caps_hint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="勾选这个预设要挂载的能力；全局插件对所有会话自动生效，不在这里选。"
+            android:textColor="@color/kilux_tertiary"
+            android:textSize="12sp" />
+
+        <LinearLayout
+            android:id="@+id/kilux_preset_dialog_caps"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="vertical" />
+    </LinearLayout>
+</ScrollView>

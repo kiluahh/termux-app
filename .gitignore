@@ -7,3 +7,16 @@ kilux-ai(chamberlain)
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Local Android build environment (SDK copy, NDK, Gradle home, build-apk.sh)
+.build/
+
+# Rust / Node build outputs
+/crates/kilux-agent/target/
+/tools/ui-capture/**/node_modules/
+
+# Local legacy artifacts (preserved, not tracked)
+/.build/legacy/
+
+# Independent upstream installer
+/third_party/dsh-termux/

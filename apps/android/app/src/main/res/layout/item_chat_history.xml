@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 转录的第一行：拉到会话顶部时出现，加载后留在原位，滚走就看不见。 -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/kilux_history_more"
+    android:layout_width="match_parent"
+    android:layout_height="36dp"
+    android:background="?attr/selectableItemBackground"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="center"
+    android:text="加载更早"
+    android:textColor="@color/kilux_secondary"
+    android:textSize="12sp" />

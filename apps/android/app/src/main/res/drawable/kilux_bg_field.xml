@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 文本字段：ui-primitives Input 的 bg-layer-1 底 + border-l4 描边 + 12dp 圆角。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/kilux_bg_layer_1" />
+    <corners android:radius="12dp" />
+    <stroke android:width="0.5dp" android:color="@color/kilux_border_l4" />
+</shape>
