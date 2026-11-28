@@ -43,6 +43,8 @@ final class KiluxMarkdown {
         List<String[]> rows;
         /** 表格每列对齐：-1 左、0 中、1 右。 */
         int[] align;
+        /** 代码围栏还没等到闭合行：渲染层据此隐藏复制按钮。 */
+        boolean open;
     }
 
     private static final int CODE_BG = Color.parseColor("#EFF1F4");
@@ -69,7 +71,7 @@ final class KiluxMarkdown {
 
             if (inFence) {
                 if (trimmed.startsWith("```")) {
-                    out.add(codeBlock(code.toString(), language));
+                    out.add(codeBlock(code.toString(), language, false));
                     code.setLength(0);
                     language = "";
                     inFence = false;
@@ -197,7 +199,7 @@ final class KiluxMarkdown {
             paragraph.append(trimmed);
         }
 
-        if (inFence && code.length() > 0) out.add(codeBlock(code.toString(), language));
+        if (inFence && code.length() > 0) out.add(codeBlock(code.toString(), language, true));
         if (!table.isEmpty()) {
             Block block = new Block();
             block.kind = Kind.TABLE;
@@ -210,11 +212,12 @@ final class KiluxMarkdown {
         return out;
     }
 
-    private static Block codeBlock(String text, String language) {
+    private static Block codeBlock(String text, String language, boolean open) {
         Block block = new Block();
         block.kind = Kind.CODE;
         block.text = text;
         block.language = language;
+        block.open = open;
         return block;
     }
 

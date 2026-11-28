@@ -113,16 +113,10 @@ public class KiluxAgentActivity extends AppCompatActivity
     private boolean historyHasMore;
     private boolean historyLoading;
     private boolean historyError;
-    /** 读者是否停在底部；向上翻历史时实时事件不应把视图拽回底部。 */
-    private boolean followTail = true;
-    /** 排队的贴底滚动；用户开始拖动时取消它，否则会跟手指抢滚动。 */
-    private final Runnable tailScroll = new Runnable() {
-        @Override
-        public void run() {
-            if (replayingSession || !followTail || adapter.size() == 0) return;
-            transcript.scrollBy(0, 1_000_000);
-        }
-    };
+    /** 跟随状态、尾部滚动、内容身份锚点；只在触摸时退出跟随。 */
+    private KiluxScrollController scroll;
+    /** 阅读中浮在输入卡上方的「回到底部」（DSH 的 toBottom）。 */
+    private View jumpBottom;
     /** 每个会话上次看到的第一个可见行；-1 表示当时在底部（DSH 的 chatScroll 记忆）。 */
     private final java.util.Map<String, Integer> scrollMemory = new java.util.HashMap<>();
     /** 一轮的流式状态机（DSH 的 event-projection + partial assistant / running tool）。 */
@@ -199,6 +193,7 @@ public class KiluxAgentActivity extends AppCompatActivity
         bottomStack = findViewById(R.id.kilux_bottom_stack);
         runningStatus = findViewById(R.id.kilux_running_status);
         runningText = findViewById(R.id.kilux_running_text);
+        jumpBottom = findViewById(R.id.kilux_jump_bottom);
         final int transcriptBaseBottom = transcript.getPaddingBottom();
         bottomStack.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop,
                                                oldRight, oldBottom) -> {
@@ -206,6 +201,17 @@ public class KiluxAgentActivity extends AppCompatActivity
             if (transcript.getPaddingBottom() == desired) return;
             transcript.setPadding(transcript.getPaddingLeft(), transcript.getPaddingTop(),
                 transcript.getPaddingRight(), desired);
+            if (jumpBottom != null) {
+                android.widget.FrameLayout.LayoutParams params =
+                    (android.widget.FrameLayout.LayoutParams) jumpBottom.getLayoutParams();
+                int margin = (bottom - top)
+                    + Math.round(16 * getResources().getDisplayMetrics().density);
+                if (params.bottomMargin != margin) {
+                    params.bottomMargin = margin;
+                    jumpBottom.setLayoutParams(params);
+                }
+            }
+            if (scroll != null && scroll.isFollowing()) scroll.scrollToTail();
         });
         input = findViewById(R.id.kilux_input);
         attachmentScroll = findViewById(R.id.kilux_attachments_scroll);
@@ -233,6 +239,13 @@ public class KiluxAgentActivity extends AppCompatActivity
         transcript.setItemAnimator(null);
         adapter = new KiluxChatAdapter(this, this);
         transcript.setAdapter(adapter);
+        scroll = new KiluxScrollController(transcript, adapter);
+        if (jumpBottom != null) {
+            jumpBottom.setOnClickListener(view -> {
+                scroll.follow();
+                updateJumpBottom();
+            });
+        }
         // 流式期间每 60ms 就 notify 一次，默认 change 动画会整行淡出淡入 —— 看起来就是闪烁。
         RecyclerView.ItemAnimator animator = transcript.getItemAnimator();
         if (animator instanceof androidx.recyclerview.widget.SimpleItemAnimator) {
@@ -271,8 +284,8 @@ public class KiluxAgentActivity extends AppCompatActivity
         });
         transcript.setOnTouchListener((view, event) -> {
             if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
-                followTail = false;
-                transcript.removeCallbacks(tailScroll);
+                // 只取消排队中的贴底，不因为一次点击就退出跟随。
+                scroll.onTouchDown();
             }
             return false;
         });
@@ -281,21 +294,17 @@ public class KiluxAgentActivity extends AppCompatActivity
             public void onScrollStateChanged(RecyclerView view, int state) {
                 if (replayingSession || adapter == null) return;
                 if (state == RecyclerView.SCROLL_STATE_DRAGGING) {
-                    // 手指一碰就交出跟随权：取消排队的贴底滚动，之后不再把视图拽回底部。
-                    followTail = false;
-                    transcript.removeCallbacks(tailScroll);
+                    scroll.onUserTouch();
+                } else if (state == RecyclerView.SCROLL_STATE_IDLE) {
+                    scroll.onScrollIdle();
                 }
+                updateJumpBottom();
             }
 
             @Override
             public void onScrolled(RecyclerView view, int dx, int dy) {
-                if (replayingSession || adapter == null) return;
-                // 程序化贴底（scrollBy）不会进入 DRAGGING/SETTLING，状态仍是 IDLE，不算用户意图。
-                if (view.getScrollState() == RecyclerView.SCROLL_STATE_IDLE) return;
-                RecyclerView.LayoutManager manager = transcript.getLayoutManager();
-                if (!(manager instanceof LinearLayoutManager)) return;
-                int last = ((LinearLayoutManager) manager).findLastVisibleItemPosition();
-                if (last != RecyclerView.NO_POSITION) followTail = last >= adapter.size() - 1;
+                // 跟随意图只由拖拽决定；程序化滚动不在这里改写，只同步按钮可见性。
+                updateJumpBottom();
             }
         });
 
@@ -724,14 +733,15 @@ public class KiluxAgentActivity extends AppCompatActivity
             RecyclerView.LayoutManager manager = transcript.getLayoutManager();
             if (manager instanceof LinearLayoutManager) {
                 int first = ((LinearLayoutManager) manager).findFirstVisibleItemPosition();
-                scrollMemory.put(session, followTail ? -1 : first);
+                scrollMemory.put(session, scroll.isFollowing() ? -1 : first);
             }
         }
         session = id;
         clearAttachments();
         items.clear();
         replayingSession = true;
-        followTail = true;
+        scroll.setFollowing(true);
+        updateJumpBottom();
         historyBefore = 0;
         historyHasMore = false;
         historyLoading = true;
@@ -824,15 +834,22 @@ public class KiluxAgentActivity extends AppCompatActivity
         Integer remembered = scrollMemory.get(id);
         int size = adapter.size();
         if (size == 0) {
-            followTail = true;
+            scroll.setFollowing(true);
             return;
         }
         int target = remembered == null || remembered < 0 ? size - 1 : remembered;
         target = Math.max(0, Math.min(target, size - 1));
-        followTail = target >= size - 1;
+        boolean follow = target >= size - 1;
+        scroll.setFollowing(follow);
+        if (follow) {
+            scroll.scrollToTail();
+            updateJumpBottom();
+            return;
+        }
         int bounded = target;
         transcript.post(() -> {
             if (bounded < adapter.size()) transcript.scrollToPosition(bounded);
+            updateJumpBottom();
         });
     }
 
@@ -864,7 +881,8 @@ public class KiluxAgentActivity extends AppCompatActivity
         int offset = firstView == null ? 0 : firstView.getTop() - transcript.getPaddingTop();
         ChatItem anchor = anchorIndex == RecyclerView.NO_POSITION ? null : adapter.itemAt(anchorIndex);
         int generation = streamGeneration;
-        followTail = false;
+        scroll.setFollowing(false);
+        updateJumpBottom();
         historyLoading = true;
         historyError = false;
         updateHistoryButton();
@@ -1344,14 +1362,15 @@ public class KiluxAgentActivity extends AppCompatActivity
         runningSessions.add(session);
         turnRunning = true;
         stopRequested = false;
-        followTail = true;
         updateStopButton();
         scrollToEnd(true);
+        KiluxScrollTrace.log("startTurn", scrollSnapshot());
         if (!replayingSession) refreshSessions();
     }
 
     private void finishTurn(ChatItem endedTurn) {
-        int[] anchor = scrollAnchor();
+        KiluxScrollController.Anchor anchor = scroll.record();
+        KiluxScrollTrace.log("finishTurn:begin", scrollSnapshot());
         stopRunningRow();
         boolean replay = replayingSession;
         runningSessions.remove(session);
@@ -1373,8 +1392,14 @@ public class KiluxAgentActivity extends AppCompatActivity
                 adapter.notifyItemChanged(endedTurn);
             }
         }
-        // 运行行消失、过程头出现、可能的折叠都会改变列表高度；显式回到原来的阅读位置。
-        restoreScrollAnchor(anchor);
+        KiluxScrollTrace.log("finishTurn:collapsed", scrollSnapshot());
+        // 运行行消失、过程头出现、折叠都会改变列表高度；按内容身份恢复阅读位置。
+        scroll.restore(anchor);
+        updateJumpBottom();
+        transcript.postDelayed(() -> {
+            KiluxScrollTrace.log("finishTurn:restored", scrollSnapshot());
+            updateJumpBottom();
+        }, 32);
         stopRequested = false;
         eventTime = 0;
         updateStopButton();
@@ -1977,50 +2002,35 @@ public class KiluxAgentActivity extends AppCompatActivity
     }
 
     private void scrollToEnd(boolean force) {
-        if (replayingSession || (!force && !followTail)) return;
-        followTail = true;
-        int count = adapter.size();
-        if (count == 0) return;
-        RecyclerView.LayoutManager manager = transcript.getLayoutManager();
-        if (!(manager instanceof LinearLayoutManager)) {
-            transcript.smoothScrollToPosition(count - 1);
-            return;
-        }
-        // 流式时每 60ms 涨几行：直接把视口压到底（scrollBy 会自动 clamp 到最大滚动量），
-        // 不再自己算最后一行底边——最后一行可能比视口高、或还没布局完，算出来会越贴越偏。
-        transcript.removeCallbacks(tailScroll);
-        transcript.post(tailScroll);
+        if (replayingSession) return;
+        if (!force && !scroll.isFollowing()) return;
+        scroll.follow();
+        updateJumpBottom();
     }
 
-    /** 记录当前阅读位置：第一条可见行（按 ChatItem 身份）+ 相对顶部偏移。 */
-    private int[] scrollAnchor() {
+    /** DSH 的 toBottom：不在底部且列表非空时显示。 */
+    private void updateJumpBottom() {
+        if (jumpBottom == null || scroll == null || adapter == null) return;
+        boolean show = !replayingSession && adapter.size() > 0 && !scroll.isFollowing();
+        jumpBottom.setVisibility(show ? View.VISIBLE : View.GONE);
+    }
+
+    /** 一行滚动快照，供 debug 日志对照 finishTurn 前后的视口位置。 */
+    private String scrollSnapshot() {
         RecyclerView.LayoutManager manager = transcript.getLayoutManager();
-        if (!(manager instanceof LinearLayoutManager)) return null;
+        if (!(manager instanceof LinearLayoutManager)) return "no-lm";
         LinearLayoutManager linear = (LinearLayoutManager) manager;
         int first = linear.findFirstVisibleItemPosition();
-        if (first == RecyclerView.NO_POSITION) return null;
-        View view = linear.findViewByPosition(first);
-        int offset = view == null ? 0 : view.getTop() - transcript.getPaddingTop();
-        return new int[]{first, offset};
-    }
-
-    /** 布局变化后回到原阅读位置；如果读者在底部则继续贴底。 */
-    private void restoreScrollAnchor(int[] anchor) {
-        if (anchor == null) return;
-        RecyclerView.LayoutManager manager = transcript.getLayoutManager();
-        if (!(manager instanceof LinearLayoutManager)) return;
-        LinearLayoutManager linear = (LinearLayoutManager) manager;
-        transcript.post(() -> {
-            if (replayingSession) return;
-            if (followTail) {
-                transcript.removeCallbacks(tailScroll);
-                transcript.post(tailScroll);
-                return;
-            }
-            ChatItem item = adapter.itemAt(anchor[0]);
-            int position = adapter.visibleIndexOf(item);
-            if (position >= 0) linear.scrollToPositionWithOffset(position, anchor[1]);
-        });
+        int last = linear.findLastVisibleItemPosition();
+        View firstView = first == RecyclerView.NO_POSITION ? null : linear.findViewByPosition(first);
+        View lastView = last == RecyclerView.NO_POSITION ? null : linear.findViewByPosition(last);
+        return "follow=" + (scroll != null && scroll.isFollowing())
+            + " state=" + transcript.getScrollState()
+            + " size=" + adapter.size()
+            + " first=" + first + "@" + (firstView == null ? "-" : firstView.getTop())
+            + " last=" + last + "@" + (lastView == null ? "-" : lastView.getBottom())
+            + " viewport=" + transcript.getHeight()
+            + " padBottom=" + transcript.getPaddingBottom();
     }
 
     private void toast(String message) {
@@ -2088,7 +2098,7 @@ public class KiluxAgentActivity extends AppCompatActivity
         tintSystemBars();
         // 从设置页回来：字号/展示模式可能变了，立即重排。
         if (adapter != null && adapter.reloadPreferences()) {
-            adapter.notifyDataSetChanged();
+            adapter.notifyItemRangeChanged(0, adapter.getItemCount());
         }
         // 收起时机改回「回答结束后」时立刻生效，不用等下一轮。
         String mode = KiluxPrefs.get(this, KiluxPrefs.COLLAPSE, "completion");
@@ -2119,6 +2129,14 @@ public class KiluxAgentActivity extends AppCompatActivity
             input.setSelection(input.getText().length());
             input.requestFocus();
         }
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        // 临时调试：离开界面时立即推一次日志，不用等 15 秒周期。
+        KiluxDebugLog.log("activity", "onStop " + session);
+        KiluxDebugLog.uploadNow();
     }
 
     @Override

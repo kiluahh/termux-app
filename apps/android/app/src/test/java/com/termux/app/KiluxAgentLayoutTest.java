@@ -255,4 +255,14 @@ public class KiluxAgentLayoutTest {
         assertTrue("composer stack must be drawn after the transcript",
             parent.indexOfChild(bottomStack) > parent.indexOfChild(transcript));
     }
+
+    /** DSH 的 toBottom：和转录同一个浮层父容器，默认隐藏。 */
+    @Test
+    public void backToBottomButtonFloatsOverTheTranscript() {
+        View root = inflateRoot();
+        View button = root.findViewById(R.id.kilux_jump_bottom);
+        assertNotNull(button);
+        assertEquals(View.GONE, button.getVisibility());
+        assertSame(button.getParent(), root.findViewById(R.id.kilux_transcript).getParent());
+    }
 }

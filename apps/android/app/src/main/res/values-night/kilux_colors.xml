@@ -49,4 +49,6 @@
     <color name="kilux_illustration_detail">#FF81858C</color>
     <color name="kilux_illustration_inset">#FF43454A</color>
     <color name="kilux_illustration_shadow">#FF43454A</color>
+    <!-- 悬浮「回到底部」按钮（DSH toBottom：white / neutral-850） -->
+    <color name="kilux_floating_fill">#FF2C2C2E</color>
 </resources>

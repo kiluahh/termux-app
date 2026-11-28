@@ -56,6 +56,22 @@
                     android:paddingBottom="16dp"
                     android:scrollbars="none" />
 
+                <!-- DSH 的 toBottom：阅读中浮在输入卡上方，点一下回到底部。 -->
+                <ImageButton
+                    android:id="@+id/kilux_jump_bottom"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:layout_gravity="bottom|end"
+                    android:layout_marginEnd="16dp"
+                    android:layout_marginBottom="16dp"
+                    android:background="@drawable/bg_jump_bottom"
+                    android:contentDescription="回到底部"
+                    android:elevation="3dp"
+                    android:padding="9dp"
+                    android:src="@drawable/ic_dsh_chevron_down_outline"
+                    android:tint="@color/kilux_text"
+                    android:visibility="gone" />
+
                 <!-- 空态：DSH 的首屏是标题 + 一句说明 + 建议胶囊。 -->
                 <LinearLayout
                     android:id="@+id/kilux_empty"

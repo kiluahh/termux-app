@@ -13,6 +13,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.termux.R;
@@ -58,6 +59,7 @@ final class KiluxChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     private final Listener listener;
     /** 初次回放期间只往 items 追加，不逐条通知 RecyclerView。 */
     private boolean batching;
+    private List<ChatItem> batchBefore;
     private final SimpleDateFormat clock = new SimpleDateFormat("HH:mm", Locale.getDefault());
     /** 会话内容字号（px），来自设置页的「字号大小」；DSH 默认 14。 */
     private int fontSize = 14;
@@ -105,10 +107,7 @@ final class KiluxChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             }
             changed = true;
         }
-        if (changed) {
-            rebuildVisible();
-            notifyDataSetChanged();
-        }
+        if (changed) applyVisible(this::rebuildVisible);
     }
 
     /** 「下次有新消息时」收起：把已经结束的轮次过程头全部折起来。 */
@@ -117,8 +116,7 @@ final class KiluxChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         if (turn == null || turn.expanded == expanded) return;
         turn.expanded = expanded;
         if (batching) return;
-        rebuildVisible();
-        notifyDataSetChanged();
+        applyVisible(this::rebuildVisible);
     }
 
     void collapseTurns() {
@@ -129,18 +127,17 @@ final class KiluxChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                 changed = true;
             }
         }
-        if (changed) {
-            rebuildVisible();
-            notifyDataSetChanged();
-        }
+        if (changed) applyVisible(this::rebuildVisible);
     }
 
     void replace(List<ChatItem> next) {
+        int old = visible.size();
         items.clear();
         items.addAll(next);
         batching = false;
         rebuildVisible();
-        notifyDataSetChanged();
+        if (old > 0) notifyItemRangeRemoved(0, old);
+        if (!visible.isEmpty()) notifyItemRangeInserted(0, visible.size());
     }
 
     /** 更新顶部历史入口；它属于列表内容，所以会跟着聊天区一起滚走。 */
@@ -173,13 +170,18 @@ final class KiluxChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     /** 打开会话的整段回放先攒起来，最后只做一次 layout。 */
     void beginBatch() {
         batching = true;
+        batchBefore = new ArrayList<>(visible);
     }
 
     void endBatch() {
         if (!batching) return;
         batching = false;
+        List<ChatItem> before = batchBefore == null
+            ? java.util.Collections.<ChatItem>emptyList() : batchBefore;
+        batchBefore = null;
         rebuildVisible();
-        notifyDataSetChanged();
+        DiffUtil.calculateDiff(new KiluxVisibleDiff(before, visible), true)
+            .dispatchUpdatesTo(this);
     }
 
     void add(ChatItem item) {
@@ -203,7 +205,6 @@ final class KiluxChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         // Range insert lets LinearLayoutManager keep the existing first visible row
         // anchored; notifyDataSetChanged would jump the reader back to the new head.
         if (added > 0) notifyItemRangeInserted(start, added);
-        else notifyDataSetChanged();
     }
 
     /** 把新行插到运行指示行之前，让它始终贴着当前轮的最新内容（不做位移，避免闪烁）。 */
@@ -244,9 +245,18 @@ final class KiluxChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     void remove(ChatItem item) {
         int index = items.indexOf(item);
         if (index < 0) return;
+        int visibleIndex = visibleIndexOf(item);
         items.remove(index);
         rebuildVisible();
-        notifyDataSetChanged();
+        if (visibleIndex >= 0) notifyItemRemoved(visibleIndex);
+    }
+
+    /** 结构变更统一入口：先快照可见行，变更后按 DiffUtil 只通知真正变化的部分。 */
+    private void applyVisible(Runnable mutation) {
+        List<ChatItem> before = new ArrayList<>(visible);
+        mutation.run();
+        DiffUtil.calculateDiff(new KiluxVisibleDiff(before, visible), true)
+            .dispatchUpdatesTo(this);
     }
 
     void notifyItemChanged(ChatItem item) {
@@ -682,11 +692,7 @@ final class KiluxChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                 } else {
                     text.setText("深度求索中…");
                 }
-                root.setOnClickListener(view -> {
-                    item.expanded = !item.expanded;
-                    rebuildVisible();
-                    notifyDataSetChanged();
-                });
+                root.setOnClickListener(view -> setTurnExpanded(item, !item.expanded));
                 break;
             }
             case ChatItem.REASONING: {
@@ -766,7 +772,10 @@ final class KiluxChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
      * 非流式（落定后）仍然整条重排一次，保证 markdown 结构正确。
      */
     private void bindAssistantBlocks(LinearLayout blocks, ChatItem item) {
-        java.util.List<KiluxMarkdown.Block> list = KiluxMarkdown.blocks(item.text);
+        // 流式期间尾部可能停在 **bold / `code / [label 中间；先补齐闭合符再排版，
+        // 避免原始标记闪一下又变成样式。落定后必须用原文，保证最终渲染一致。
+        String source = item.streaming ? KiluxMarkdownTail.repair(item.text) : item.text;
+        java.util.List<KiluxMarkdown.Block> list = KiluxMarkdown.blocks(source);
         if (!item.streaming) {
             blocks.removeAllViews();
             blocks.setTag(null);
@@ -811,7 +820,8 @@ final class KiluxChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     private static String blockSignature(KiluxMarkdown.Block block) {
         return block.kind + "|" + block.level + "|" + block.ordered + "|" + block.index
             + "|" + block.depth + "|" + block.task + "|" + block.checked
-            + "|" + block.quoteDepth + "|" + block.language + "|" + block.text
+            + "|" + block.quoteDepth + "|" + block.language + "|" + block.open
+            + "|" + block.text
             + "|" + (block.rows == null ? "" : block.rows.toString())
             + "|" + java.util.Arrays.toString(block.align);
     }
@@ -987,7 +997,7 @@ final class KiluxChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                 return line;
             }
             case CODE: {
-                View card = codeBlock(block.text, block.language);
+                View card = codeBlock(block.text, block.language, block.open);
                 LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 params.topMargin = dp(first ? 0 : 16);
@@ -1075,13 +1085,14 @@ final class KiluxChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     }
 
     /** 代码块：语言标签 + 复制 + 等宽正文，版式取自 DSH 的代码卡片。 */
-    private View codeBlock(String text, String language) {
+    private View codeBlock(String text, String language, boolean open) {
         LinearLayout card = (LinearLayout) inflater.inflate(R.layout.view_code_block, null, false);
         TextView label = card.findViewById(R.id.kilux_code_lang);
         TextView body = card.findViewById(R.id.kilux_code_text);
         ImageButton copy = card.findViewById(R.id.kilux_code_copy);
         label.setText(language == null || language.isEmpty() ? "code" : language);
-        bindCopy(copy, text);
+        copy.setVisibility(open ? View.GONE : View.VISIBLE);
+        if (!open) bindCopy(copy, text);
         if ("diff".equals(language)) {
             // diff：按行上色（DSH 的 code-diff-added / deleted 12% 底色）。
             LinearLayout lines = new LinearLayout(context);

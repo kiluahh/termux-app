@@ -29,6 +29,9 @@ public class TermuxApplication extends Application {
         // Set crash handler for the app
         TermuxCrashUtils.setDefaultCrashHandler(this);
 
+        // 临时调试：debug 包把日志自动传到局域网接收端（release 中为空操作）。
+        KiluxDebugLog.install(this);
+
         // Set log config for the app
         setLogConfig(context);
 
