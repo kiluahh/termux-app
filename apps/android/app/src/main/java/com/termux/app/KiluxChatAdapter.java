@@ -206,6 +206,25 @@ final class KiluxChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         else notifyDataSetChanged();
     }
 
+    /** 把新行插到运行指示行之前，让它始终贴着当前轮的最新内容（不做位移，避免闪烁）。 */
+    void addBeforeTail(ChatItem item, ChatItem tail) {
+        if (item == null) return;
+        if (tail == null) {
+            add(item);
+            return;
+        }
+        int index = items.indexOf(tail);
+        if (index < 0) {
+            add(item);
+            return;
+        }
+        items.add(index, item);
+        if (batching) return;
+        rebuildVisible();
+        int position = visibleIndexOf(item);
+        if (position >= 0) notifyItemInserted(position);
+    }
+
     /** 把运行指示行挪到列表最后：DSH 的 RunningStatus 永远贴着当前轮的最新内容。 */
     void moveToEnd(ChatItem item) {
         if (item == null) return;

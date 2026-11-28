@@ -115,6 +115,8 @@ public class KiluxAgentActivity extends AppCompatActivity
     private boolean historyError;
     /** 读者是否停在底部；向上翻历史时实时事件不应把视图拽回底部。 */
     private boolean followTail = true;
+    /** 最近一次程序化贴底的时间：这段窗口内的 onScrolled 不代表用户往上翻。 */
+    private long lastAutoScrollAt;
     /** 每个会话上次看到的第一个可见行；-1 表示当时在底部（DSH 的 chatScroll 记忆）。 */
     private final java.util.Map<String, Integer> scrollMemory = new java.util.HashMap<>();
     /** 一轮的流式状态机（DSH 的 event-projection + partial assistant / running tool）。 */
@@ -221,14 +223,23 @@ public class KiluxAgentActivity extends AppCompatActivity
         transcript.setItemAnimator(null);
         adapter = new KiluxChatAdapter(this, this);
         transcript.setAdapter(adapter);
+        // 流式期间每 60ms 就 notify 一次，默认 change 动画会整行淡出淡入 —— 看起来就是闪烁。
+        RecyclerView.ItemAnimator animator = transcript.getItemAnimator();
+        if (animator instanceof androidx.recyclerview.widget.SimpleItemAnimator) {
+            ((androidx.recyclerview.widget.SimpleItemAnimator) animator)
+                .setSupportsChangeAnimations(false);
+        }
         stream = new KiluxTurnStream(new KiluxTurnStream.Sink() {
             @Override
             public void addRow(ChatItem item) {
                 if (item.kind == ChatItem.REASONING && isVerboseTranscript()) {
                     item.expanded = true;
                 }
-                adapter.add(item);
-                if (runningRow != null && item != runningRow) adapter.moveToEnd(runningRow);
+                if (runningRow != null && item != runningRow) {
+                    adapter.addBeforeTail(item, runningRow);
+                } else {
+                    adapter.add(item);
+                }
                 scrollToEnd();
             }
 
@@ -258,6 +269,8 @@ public class KiluxAgentActivity extends AppCompatActivity
                 if (replayingSession || adapter == null) return;
                 RecyclerView.LayoutManager manager = transcript.getLayoutManager();
                 if (!(manager instanceof LinearLayoutManager)) return;
+                // 流式增长/程序化贴底也会触发 onScrolled；只有真实用户滑动才改变跟随意图。
+                if (System.currentTimeMillis() - lastAutoScrollAt < 300) return;
                 int last = ((LinearLayoutManager) manager).findLastVisibleItemPosition();
                 if (last != RecyclerView.NO_POSITION) followTail = last >= adapter.size() - 1;
             }
@@ -1946,20 +1959,13 @@ public class KiluxAgentActivity extends AppCompatActivity
             transcript.smoothScrollToPosition(count - 1);
             return;
         }
-        final LinearLayoutManager linear = (LinearLayoutManager) manager;
-        // 流式时每 60ms 涨几行：直接把最后一行贴到底，不重启动画（反复 smoothScrollToPosition 会抖）。
+        // 流式时每 60ms 涨几行：直接把视口压到底（scrollBy 会自动 clamp 到最大滚动量），
+        // 不再自己算最后一行底边——最后一行可能比视口高、或还没布局完，算出来会越贴越偏。
         transcript.post(() -> {
             if (replayingSession || !followTail) return;
-            int last = adapter.size() - 1;
-            if (last < 0) return;
-            View row = linear.findViewByPosition(last);
-            if (row == null) {
-                linear.scrollToPosition(last);
-                return;
-            }
-            int delta = row.getBottom()
-                - (transcript.getHeight() - transcript.getPaddingBottom());
-            if (delta > 0) transcript.scrollBy(0, delta);
+            if (adapter.size() == 0) return;
+            lastAutoScrollAt = System.currentTimeMillis();
+            transcript.scrollBy(0, 1_000_000);
         });
     }
 
@@ -1968,17 +1974,24 @@ public class KiluxAgentActivity extends AppCompatActivity
     }
 
     /** 内核是独立进程，可能被系统回收；端口不通时自动拉起并重连。 */
+    /** 连续探活失败次数：单次失败可能只是内核忙/瞬时抖动，不直接杀进程重启。 */
+    private int kernelProbeFailures;
+
     private final Runnable kernelWatchdog = new Runnable() {
         @Override
         public void run() {
             if (isFinishing() || isDestroyed()) return;
             new Thread(() -> {
-                boolean open = portOpen();
+                boolean open = portOpen() || portOpen();
                 runOnUiThread(() -> {
-                    if (!open) {
-                        recoverKernel();
-                    } else {
+                    if (open) {
+                        kernelProbeFailures = 0;
                         kernelRestarting = false;
+                        return;
+                    }
+                    kernelProbeFailures += 1;
+                    if (kernelProbeFailures >= 2) {
+                        recoverKernel();
                     }
                 });
             }, "kilux-kernel-watch").start();
@@ -1989,7 +2002,8 @@ public class KiluxAgentActivity extends AppCompatActivity
     private void recoverKernel() {
         if (kernelRestarting || isFinishing() || isDestroyed()) return;
         kernelRestarting = true;
-        Logger.logWarn(LOG_TAG, "kilux-agent port closed; restarting");
+        kernelProbeFailures = 0;
+        Logger.logWarn(LOG_TAG, "kilux-agent port closed after repeated probes; restarting");
         toast("内核未连接，正在重启…");
         startAgentService();
         bootAttempts = 0;
