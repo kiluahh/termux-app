@@ -122,6 +122,21 @@ public class KiluxAgentActivity extends AppCompatActivity
     /** 流式行的节流重绘时钟（DSH 的 batch publication）。 */
     private final android.os.Handler streamTickHandler =
         new android.os.Handler(android.os.Looper.getMainLooper());
+    /** 正在跑的轮次底部的「深度求索中，用时 N 秒 ···」行（DSH 的 RunningStatus）。 */
+    private ChatItem runningRow;
+    private static final long RUNNING_TICK_MS = 1000;
+    private final android.os.Handler runningTickHandler =
+        new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable runningTick = new Runnable() {
+        @Override
+        public void run() {
+            if (runningRow == null) return;
+            long seconds = Math.max(1, (System.currentTimeMillis() - runningRow.time) / 1000);
+            runningRow.text = "深度求索中，用时 " + seconds + "秒 ···";
+            adapter.notifyItemChanged(runningRow);
+            runningTickHandler.postDelayed(this, RUNNING_TICK_MS);
+        }
+    };
     private KiluxClient.Permission permission;
     private int bootAttempts;
     /** 当前轮是否在跑；插话/排队都看它（只是当前会话的快照）。 */
@@ -209,7 +224,11 @@ public class KiluxAgentActivity extends AppCompatActivity
         stream = new KiluxTurnStream(new KiluxTurnStream.Sink() {
             @Override
             public void addRow(ChatItem item) {
+                if (item.kind == ChatItem.REASONING && isVerboseTranscript()) {
+                    item.expanded = true;
+                }
                 adapter.add(item);
+                if (runningRow != null && item != runningRow) adapter.moveToEnd(runningRow);
                 scrollToEnd();
             }
 
@@ -681,11 +700,13 @@ public class KiluxAgentActivity extends AppCompatActivity
         historyHasMore = false;
         historyLoading = true;
         historyError = false;
+        stopRunningRow();
         adapter.replace(items);
         updateHistoryButton();
         int generation = ++streamGeneration;
         stream.reset();
         streamTickHandler.removeCallbacksAndMessages(null);
+        runningTickHandler.removeCallbacksAndMessages(null);
         eventTime = 0;
         turnRunning = runningSessions.contains(id);
         stopRequested = false;
@@ -1244,6 +1265,7 @@ public class KiluxAgentActivity extends AppCompatActivity
                 if (!replayingSession) break;
                 replayingSession = false;
                 adapter.endBatch();
+                if (turnRunning && runningRow == null) startRunningRow(System.currentTimeMillis());
                 restoreScroll(session);
                 refreshSessions();
                 break;
@@ -1280,6 +1302,7 @@ public class KiluxAgentActivity extends AppCompatActivity
         stream.startTurn(header);
         eventTime = 0;
         adapter.add(header);
+        startRunningRow(started);
         runningSessions.add(session);
         turnRunning = true;
         stopRequested = false;
@@ -1290,6 +1313,7 @@ public class KiluxAgentActivity extends AppCompatActivity
     }
 
     private void finishTurn(ChatItem endedTurn) {
+        stopRunningRow();
         boolean replay = replayingSession;
         runningSessions.remove(session);
         turnRunning = false;
@@ -1317,6 +1341,29 @@ public class KiluxAgentActivity extends AppCompatActivity
             refreshStats();
             refreshSessions();
         }
+    }
+
+    /** 运行指示行（DSH 的 RunningStatus）：贴在这一轮最新内容下面，结束后由过程头替换。 */
+    private void startRunningRow(long startedAt) {
+        stopRunningRow();
+        runningRow = ChatItem.running();
+        runningRow.time = startedAt;
+        runningRow.text = "深度求索中…";
+        adapter.add(runningRow);
+        runningTickHandler.removeCallbacks(runningTick);
+        runningTickHandler.postDelayed(runningTick, RUNNING_TICK_MS);
+    }
+
+    private void stopRunningRow() {
+        runningTickHandler.removeCallbacks(runningTick);
+        ChatItem row = runningRow;
+        runningRow = null;
+        if (row != null) adapter.remove(row);
+    }
+
+    /** 「工作步骤」是否完全展开（DSH 的 verbose）。 */
+    private boolean isVerboseTranscript() {
+        return "verbose".equals(KiluxPrefs.get(this, KiluxPrefs.TRANSCRIPT, "detailed"));
     }
 
     /** 输入框右侧的发送/停止切换，照 DSH：空输入时主按钮变停止，有草稿时单独一个停止。 */
@@ -2010,6 +2057,7 @@ public class KiluxAgentActivity extends AppCompatActivity
     protected void onDestroy() {
         kernelWatch.removeCallbacksAndMessages(null);
         streamTickHandler.removeCallbacksAndMessages(null);
+        runningTickHandler.removeCallbacksAndMessages(null);
         client.shutdown();
         super.onDestroy();
     }

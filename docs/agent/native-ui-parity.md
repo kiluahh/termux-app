@@ -71,6 +71,15 @@
 按文件累计 `+/-` 行数（`KiluxFileChanges`），路径缩成工作区相对路径；同一文件多次编辑
 的行数相加，和 DSH 的「整轮基线 diff」是近似关系。失败的编辑不计入。
 
+## 轮次过程头与运行指示 `ui-chat/src/client/chat/TurnProcessNodeView.module.css` + `RunningStatus.tsx`
+
+| 元素 | DSH 值 |
+| --- | --- |
+| 过程头（只在轮次 closed 后出现） | 高 **33px**、`padding: 0 0 8px`、`border-bottom: 0.5px border-l2`、14px tertiary、折角 14px `margin-left: 4px`；文案「已完成，用时 …」/「已停止」/「处理失败」 |
+| 运行指示行（运行中替代过程头，贴在最新内容下面） | footer 槽位 16px 偏移 + 28px 行；= 分隔线 + 文案「深度求索中，用时 N 秒 ···」（`chat.deepDivingFor`），带 shimmer 与鲸尾动画 |
+| 原生落地 | `ChatItem.RUNNING` 行（`item_chat_running.xml`）：0.5dp 分隔线 + 13sp tertiary 文案，1 秒时钟；`ChatItem.TURN` 在 `endedAt == 0` 时整行隐藏；运行中工具行右侧加「运行中」标签 |
+| verbose（完全展开） | 过程头不折叠、思考行默认展开正文；原生在 Sink 收行时按 `KiluxPrefs.TRANSCRIPT=verbose` 设置 `expanded` |
+
 ## 流式输出与卡顿
 
 DSH 的做法是在浏览器端增量渲染 markdown（`MarkdownText streaming`、块级 memo），

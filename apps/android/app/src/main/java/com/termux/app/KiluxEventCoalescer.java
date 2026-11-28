@@ -25,7 +25,7 @@ final class KiluxEventCoalescer {
     /** 正在合并的事件类型：`chunk` 或 `reasoning`；空串表示没有待投递的增量。 */
     private String pendingType = "";
 
-    void accept(JSONObject event, Emit emit) {
+    synchronized void accept(JSONObject event, Emit emit) {
         if (event == null) return;
         String type = event.optString("type");
         if ("chunk".equals(type) || "reasoning".equals(type)) {
@@ -43,7 +43,7 @@ final class KiluxEventCoalescer {
     }
 
     /** 把攒下的增量合成一个事件；空缓冲不投递。 */
-    void flush(Emit emit) {
+    synchronized void flush(Emit emit) {
         if (pending.length() == 0) return;
         JSONObject event = new JSONObject();
         try {

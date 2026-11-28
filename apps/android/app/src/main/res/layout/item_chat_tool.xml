@@ -58,6 +58,16 @@
             android:visibility="gone" />
 
         <TextView
+            android:id="@+id/kilux_tool_state"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:text="运行中"
+            android:textColor="@color/kilux_tertiary"
+            android:textSize="11sp"
+            android:visibility="gone" />
+
+        <TextView
             android:id="@+id/kilux_tool_exit"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

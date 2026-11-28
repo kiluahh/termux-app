@@ -1552,6 +1552,23 @@ class KiluxClient {
         pool.execute(() -> {
             HttpURLConnection connection = null;
             KiluxEventCoalescer coalescer = new KiluxEventCoalescer();
+            // 增量（chunk/reasoning）只在边界事件时才被 accept 冲出去；生成过程中没有边界，
+            // 所以再开一条定时冲刷线程，让正文/思考在 50ms 内就能到 UI。
+            final java.util.concurrent.atomic.AtomicBoolean streaming =
+                new java.util.concurrent.atomic.AtomicBoolean(true);
+            final long flushEveryMs = 50;
+            Thread flusher = new Thread(() -> {
+                while (streaming.get()) {
+                    try {
+                        Thread.sleep(flushEveryMs);
+                    } catch (InterruptedException interrupted) {
+                        return;
+                    }
+                    flushChunks(coalescer, listener);
+                }
+            }, "kilux-sse-flush");
+            flusher.setDaemon(true);
+            flusher.start();
             try {
                 URL url = new URL(BASE + "/v1/events?session=" + encode(session) + "&after=" + after
                     + (live ? "&live=true" : ""));
@@ -1581,15 +1598,21 @@ class KiluxClient {
                         }
                     }
                 }
+                streaming.set(false);
+                flusher.interrupt();
                 flushChunks(coalescer, listener);
                 main.post(() -> listener.onDisconnected("连接已断开"));
             } catch (Exception error) {
+                streaming.set(false);
+                flusher.interrupt();
                 if (!Thread.currentThread().isInterrupted()) {
                     flushChunks(coalescer, listener);
                     String message = String.valueOf(error.getMessage());
                     main.post(() -> listener.onDisconnected(message));
                 }
             } finally {
+                streaming.set(false);
+                flusher.interrupt();
                 if (connection != null) connection.disconnect();
             }
         });

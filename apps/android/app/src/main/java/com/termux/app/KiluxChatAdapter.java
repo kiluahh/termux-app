@@ -206,6 +206,22 @@ final class KiluxChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         else notifyDataSetChanged();
     }
 
+    /** 把运行指示行挪到列表最后：DSH 的 RunningStatus 永远贴着当前轮的最新内容。 */
+    void moveToEnd(ChatItem item) {
+        if (item == null) return;
+        int index = items.indexOf(item);
+        if (index < 0) return;
+        int last = items.size() - 1;
+        if (index == last) return;
+        int from = visibleIndexOf(item);
+        items.remove(index);
+        items.add(item);
+        if (batching) return;
+        rebuildVisible();
+        int to = visibleIndexOf(item);
+        if (from >= 0 && to >= 0) notifyItemMoved(from, to);
+    }
+
     void remove(ChatItem item) {
         int index = items.indexOf(item);
         if (index < 0) return;
@@ -496,6 +512,8 @@ final class KiluxChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                 return new Row(inflater.inflate(R.layout.item_chat_turn, parent, false));
             case ChatItem.CHANGES:
                 return new Row(inflater.inflate(R.layout.item_chat_changes, parent, false));
+            case ChatItem.RUNNING:
+                return new Row(inflater.inflate(R.layout.item_chat_running, parent, false));
             case ChatItem.LOAD_MORE:
                 return new Row(inflater.inflate(R.layout.item_chat_history, parent, false));
             case ChatItem.NOTE:
@@ -549,6 +567,8 @@ final class KiluxChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                 // DSH 的工具行标题是动作名，摘要才是命令/路径。
                 name.setText(toolAction(toolName));
                 title.setText(summary);
+                TextView state = root.findViewById(R.id.kilux_tool_state);
+                state.setVisibility(item.toolRunning ? View.VISIBLE : View.GONE);
                 TextView exit = root.findViewById(R.id.kilux_tool_exit);
                 boolean failedExit = "bash".equals(toolName) && !item.toolRunning
                     && item.toolExit != Integer.MIN_VALUE && item.toolExit != 0;
@@ -617,7 +637,15 @@ final class KiluxChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             case ChatItem.CHANGES:
                 bindChanges(root, item);
                 break;
+            case ChatItem.RUNNING: {
+                ((TextView) root.findViewById(R.id.kilux_running_text)).setText(item.text);
+                break;
+            }
             case ChatItem.TURN: {
+                // 运行中不显示过程头：DSH 用底部的 RunningStatus 表示「深度求索中」，
+                // 过程头「已完成，用时 N 秒」只在轮次结束后出现。
+                root.setVisibility(item.endedAt > 0 ? View.VISIBLE : View.GONE);
+                if (item.endedAt == 0) break;
                 TextView text = root.findViewById(R.id.kilux_turn_text);
                 View chevron = root.findViewById(R.id.kilux_turn_chevron);
                 chevron.setRotation(item.expanded ? 180f : 0f);
@@ -649,9 +677,13 @@ final class KiluxChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                 preview.setText(item.text.replace('\n', ' ').trim());
                 KiluxLineSpacing.apply(body);
                 body.setText(item.text);
-                body.setVisibility(item.expanded ? View.VISIBLE : View.GONE);
-                chevron.setRotation(item.expanded ? 180f : 0f);
-                root.setOnClickListener(view -> {
+                // 「完全展开」（verbose）下思考行默认摊开正文；其余模式沿用逐行折叠。
+                boolean verbose = "verbose".equals(transcriptMode);
+                boolean expanded = verbose || item.expanded;
+                body.setVisibility(expanded ? View.VISIBLE : View.GONE);
+                chevron.setVisibility(verbose ? View.GONE : View.VISIBLE);
+                chevron.setRotation(expanded ? 180f : 0f);
+                root.setOnClickListener(verbose ? null : view -> {
                     item.expanded = !item.expanded;
                     notifyItemChanged(item);
                 });
