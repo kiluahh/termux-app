@@ -115,12 +115,39 @@ final class KiluxScrollController {
             int last = adapter.size() - 1;
             View view = manager.findViewByPosition(last);
             if (view == null) {
-                manager.scrollToPositionWithOffset(last, list.getHeight());
+                // 列表还在顶部、最后一条没有 attached：先把它顶到视口顶部让它完成布局，
+                // 再按它的真实底边贴底。直接 scrollToPositionWithOffset(last, height)
+                // 会把最后一条放到视口下方，看到的是倒数几屏之前的内容。
+                KiluxScrollTrace.log("tail:fallback", "last=" + last,
+                    "size=" + adapter.size(), "height=" + list.getHeight());
+                manager.scrollToPositionWithOffset(last, 0);
+                alignTailWhenLaidOut(manager, last, 6);
                 return;
             }
             int delta = tailDelta(view.getBottom(), list.getHeight(), list.getPaddingBottom());
             if (delta > 0) list.scrollBy(0, delta);
         });
+    }
+
+    /** 等最后一条完成布局再对齐；避免一次 post 撞在布局之前就放弃。 */
+    private void alignTailWhenLaidOut(LinearLayoutManager manager, int last, int attempts) {
+        if (!following) return;
+        View view = manager.findViewByPosition(last);
+        if (view != null) {
+            alignTail(manager, last);
+            return;
+        }
+        if (attempts <= 0) return;
+        list.postDelayed(() -> alignTailWhenLaidOut(manager, last, attempts - 1), 32);
+    }
+
+    /** 最后一条已经布局后，把它的底边贴到视口底边（可上可下）。 */
+    private void alignTail(LinearLayoutManager manager, int last) {
+        if (!following) return;
+        View view = manager.findViewByPosition(last);
+        if (view == null) return;
+        int delta = tailDelta(view.getBottom(), list.getHeight(), list.getPaddingBottom());
+        if (delta != 0) list.scrollBy(0, delta);
     }
 
     static int tailDelta(int lastBottom, int viewportHeight, int paddingBottom) {
