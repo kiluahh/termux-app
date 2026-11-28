@@ -269,6 +269,13 @@ public class KiluxAgentActivity extends AppCompatActivity
                 streamTickHandler.removeCallbacks(runnable);
             }
         });
+        transcript.setOnTouchListener((view, event) -> {
+            if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+                followTail = false;
+                transcript.removeCallbacks(tailScroll);
+            }
+            return false;
+        });
         transcript.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrollStateChanged(RecyclerView view, int state) {
@@ -1344,6 +1351,7 @@ public class KiluxAgentActivity extends AppCompatActivity
     }
 
     private void finishTurn(ChatItem endedTurn) {
+        int[] anchor = scrollAnchor();
         stopRunningRow();
         boolean replay = replayingSession;
         runningSessions.remove(session);
@@ -1360,8 +1368,13 @@ public class KiluxAgentActivity extends AppCompatActivity
             boolean verbose = "verbose".equals(KiluxPrefs.get(this, KiluxPrefs.TRANSCRIPT, "detailed"));
             if (!verbose && !"next-input".equals(KiluxPrefs.get(this, KiluxPrefs.COLLAPSE, "completion"))) {
                 adapter.setTurnExpanded(endedTurn, false);
+            } else {
+                // 运行中过程头是隐藏的（由运行指示行代替），结束后必须重绑一次才会出现。
+                adapter.notifyItemChanged(endedTurn);
             }
         }
+        // 运行行消失、过程头出现、可能的折叠都会改变列表高度；显式回到原来的阅读位置。
+        restoreScrollAnchor(anchor);
         stopRequested = false;
         eventTime = 0;
         updateStopButton();
@@ -1977,6 +1990,37 @@ public class KiluxAgentActivity extends AppCompatActivity
         // 不再自己算最后一行底边——最后一行可能比视口高、或还没布局完，算出来会越贴越偏。
         transcript.removeCallbacks(tailScroll);
         transcript.post(tailScroll);
+    }
+
+    /** 记录当前阅读位置：第一条可见行（按 ChatItem 身份）+ 相对顶部偏移。 */
+    private int[] scrollAnchor() {
+        RecyclerView.LayoutManager manager = transcript.getLayoutManager();
+        if (!(manager instanceof LinearLayoutManager)) return null;
+        LinearLayoutManager linear = (LinearLayoutManager) manager;
+        int first = linear.findFirstVisibleItemPosition();
+        if (first == RecyclerView.NO_POSITION) return null;
+        View view = linear.findViewByPosition(first);
+        int offset = view == null ? 0 : view.getTop() - transcript.getPaddingTop();
+        return new int[]{first, offset};
+    }
+
+    /** 布局变化后回到原阅读位置；如果读者在底部则继续贴底。 */
+    private void restoreScrollAnchor(int[] anchor) {
+        if (anchor == null) return;
+        RecyclerView.LayoutManager manager = transcript.getLayoutManager();
+        if (!(manager instanceof LinearLayoutManager)) return;
+        LinearLayoutManager linear = (LinearLayoutManager) manager;
+        transcript.post(() -> {
+            if (replayingSession) return;
+            if (followTail) {
+                transcript.removeCallbacks(tailScroll);
+                transcript.post(tailScroll);
+                return;
+            }
+            ChatItem item = adapter.itemAt(anchor[0]);
+            int position = adapter.visibleIndexOf(item);
+            if (position >= 0) linear.scrollToPositionWithOffset(position, anchor[1]);
+        });
     }
 
     private void toast(String message) {
