@@ -115,8 +115,14 @@ public class KiluxAgentActivity extends AppCompatActivity
     private boolean historyError;
     /** 读者是否停在底部；向上翻历史时实时事件不应把视图拽回底部。 */
     private boolean followTail = true;
-    /** 最近一次程序化贴底的时间：这段窗口内的 onScrolled 不代表用户往上翻。 */
-    private long lastAutoScrollAt;
+    /** 排队的贴底滚动；用户开始拖动时取消它，否则会跟手指抢滚动。 */
+    private final Runnable tailScroll = new Runnable() {
+        @Override
+        public void run() {
+            if (replayingSession || !followTail || adapter.size() == 0) return;
+            transcript.scrollBy(0, 1_000_000);
+        }
+    };
     /** 每个会话上次看到的第一个可见行；-1 表示当时在底部（DSH 的 chatScroll 记忆）。 */
     private final java.util.Map<String, Integer> scrollMemory = new java.util.HashMap<>();
     /** 一轮的流式状态机（DSH 的 event-projection + partial assistant / running tool）。 */
@@ -265,12 +271,22 @@ public class KiluxAgentActivity extends AppCompatActivity
         });
         transcript.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
+            public void onScrollStateChanged(RecyclerView view, int state) {
+                if (replayingSession || adapter == null) return;
+                if (state == RecyclerView.SCROLL_STATE_DRAGGING) {
+                    // 手指一碰就交出跟随权：取消排队的贴底滚动，之后不再把视图拽回底部。
+                    followTail = false;
+                    transcript.removeCallbacks(tailScroll);
+                }
+            }
+
+            @Override
             public void onScrolled(RecyclerView view, int dx, int dy) {
                 if (replayingSession || adapter == null) return;
+                // 程序化贴底（scrollBy）不会进入 DRAGGING/SETTLING，状态仍是 IDLE，不算用户意图。
+                if (view.getScrollState() == RecyclerView.SCROLL_STATE_IDLE) return;
                 RecyclerView.LayoutManager manager = transcript.getLayoutManager();
                 if (!(manager instanceof LinearLayoutManager)) return;
-                // 流式增长/程序化贴底也会触发 onScrolled；只有真实用户滑动才改变跟随意图。
-                if (System.currentTimeMillis() - lastAutoScrollAt < 300) return;
                 int last = ((LinearLayoutManager) manager).findLastVisibleItemPosition();
                 if (last != RecyclerView.NO_POSITION) followTail = last >= adapter.size() - 1;
             }
@@ -1959,12 +1975,8 @@ public class KiluxAgentActivity extends AppCompatActivity
         }
         // 流式时每 60ms 涨几行：直接把视口压到底（scrollBy 会自动 clamp 到最大滚动量），
         // 不再自己算最后一行底边——最后一行可能比视口高、或还没布局完，算出来会越贴越偏。
-        transcript.post(() -> {
-            if (replayingSession || !followTail) return;
-            if (adapter.size() == 0) return;
-            lastAutoScrollAt = System.currentTimeMillis();
-            transcript.scrollBy(0, 1_000_000);
-        });
+        transcript.removeCallbacks(tailScroll);
+        transcript.post(tailScroll);
     }
 
     private void toast(String message) {
