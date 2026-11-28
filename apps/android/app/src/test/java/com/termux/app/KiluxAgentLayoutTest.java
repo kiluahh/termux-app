@@ -136,10 +136,13 @@ public class KiluxAgentLayoutTest {
         View root = inflateRoot();
         LinearLayout stack = root.findViewById(R.id.kilux_bottom_stack);
         assertNotNull(stack);
-        assertEquals("nothing may sit above the approval card and composer",
-            2, stack.getChildCount());
-        assertEquals("the approval card is the only view above the composer",
-            R.id.kilux_approval, stack.getChildAt(0).getId());
+        assertEquals("running status, approval card and composer are the bottom stack",
+            3, stack.getChildCount());
+        assertEquals("the running status is pinned above them, outside the transcript",
+            R.id.kilux_running_status, stack.getChildAt(0).getId());
+        assertEquals("the running status starts hidden", View.GONE,
+            stack.getChildAt(0).getVisibility());
+        assertEquals(R.id.kilux_approval, stack.getChildAt(1).getId());
 
         View composer = stack.getChildAt(stack.getChildCount() - 1);
         assertNotNull("composer must paint the page color, which is what cuts the text",
