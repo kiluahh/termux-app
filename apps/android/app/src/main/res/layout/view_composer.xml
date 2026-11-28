@@ -1,17 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 输入卡，结构照 DSH 的 InputBar：上面是输入区，底下一行「＋ 权限 …… 模型 ↑」。
      权限在窄屏只留图标（盾牌 + 折角），宽屏才带文字。
-     根容器不加 paddingTop：DSH 的 composer seat 没有上内边距，卡片上沿就是
-     seat 上沿，滚动到这里的会话文字在这条线上被纯 page 色齐平切掉。 -->
+     根容器不加 paddingTop：输入卡上沿就是容器上沿。左右 16dp 由 margin 提供，
+     不再用 padding，这样容器宽度和卡片完全相同。容器自己画一块面板
+     （bg_composer_sheet：只有 28dp 上圆角，下缘直角贴屏底，不描边），
+     边框只由圆角卡片自己画，卡片上沿与容器上沿重合。 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@color/kilux_page"
+    android:layout_marginStart="16dp"
+    android:layout_marginEnd="16dp"
+    android:background="@drawable/bg_composer_sheet"
     android:orientation="vertical"
-    android:paddingStart="16dp"
-    android:paddingEnd="16dp"
     android:paddingBottom="6dp">
 
+    <!-- 圆角输入卡：框和投影保持原样，只是不再自带左右外边距——
+         宽度由容器决定，和容器完全一致。 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

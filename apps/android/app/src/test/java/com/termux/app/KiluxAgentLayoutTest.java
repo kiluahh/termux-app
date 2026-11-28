@@ -1,5 +1,6 @@
 package com.termux.app;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -8,7 +9,8 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 import android.content.res.XmlResourceParser;
-import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -121,15 +123,15 @@ public class KiluxAgentLayoutTest {
     }
 
     /**
-     * Transcript text scrolls behind the floating composer and must be cut flat
-     * at the card's upper edge, like DSH's composer seat: the seat/root has no
-     * top padding, so the card's top edge *is* the seat's top edge, and the
-     * opaque page background from that line down hides the rest of the text.
-     * DSH's 36px input mask sits behind the opaque card, so no visible fade band
-     * is allowed above it — that band is what made the app look unlike DSH.
+     * The composer seat is now a docked panel instead of a floating card. The
+     * panel is inset by the same 16dp as the transcript, so its width equals
+     * the card's, and it carries the 28dp radius on its top corners only and
+     * runs square-cornered to the window floor. The panel itself draws no
+     * border: the hairline belongs to the rounded card, which keeps its frame
+     * and shadow and sits flush at the panel's top edge.
      */
     @Test
-    public void transcriptIsCutFlatAtTheComposerTopEdge() {
+    public void composerSeatIsABorderlessDockedPanelUnderTheFramedCard() {
         Context context = new ContextThemeWrapper(
             RuntimeEnvironment.getApplication(),
             R.style.Theme_TermuxApp_DayNight_NoActionBar);
@@ -145,25 +147,48 @@ public class KiluxAgentLayoutTest {
         assertEquals(R.id.kilux_approval, stack.getChildAt(1).getId());
 
         View composer = stack.getChildAt(stack.getChildCount() - 1);
-        assertNotNull("composer must paint the page color, which is what cuts the text",
-            composer.getBackground());
-        assertTrue(composer.getBackground() instanceof ColorDrawable);
-        assertEquals(context.getColor(R.color.kilux_page),
-            ((ColorDrawable) composer.getBackground()).getColor());
+        Drawable seat = composer.getBackground();
+        assertNotNull("composer must paint the seat, which is what cuts the text",
+            seat);
+        assertTrue("the seat is a plain fill, not a framed sheet: the border "
+                + "belongs to the card", seat instanceof GradientDrawable);
+        assertArrayEquals("only the top corners are rounded",
+            new float[]{28f, 28f, 28f, 28f, 0f, 0f, 0f, 0f},
+            cornerRadii(seat), 0.01f);
+        assertEquals("the seat fill is the page color used to cut the transcript",
+            context.getColor(R.color.kilux_page),
+            ((GradientDrawable) seat).getColor().getDefaultColor());
+
         assertEquals("composer root must not pad above the card, or the cut line "
                 + "would sit above the card's upper edge",
             0, composer.getPaddingTop());
+        ViewGroup.MarginLayoutParams seatParams =
+            (ViewGroup.MarginLayoutParams) composer.getLayoutParams();
+        int dp16 = Math.round(16 * root.getResources().getDisplayMetrics().density);
+        assertEquals("the seat is inset like the transcript, so the panel width "
+                + "equals the card width", dp16, seatParams.getMarginStart());
+        assertEquals(dp16, seatParams.getMarginEnd());
+        assertEquals("the seat must reach the window floor", 0, seatParams.bottomMargin);
+        assertEquals("the seat carries the side inset instead of padding",
+            0, composer.getPaddingStart());
 
         View card = ((ViewGroup) composer).getChildAt(0);
-        assertNotNull("the rounded card must be the composer root's first child",
+        assertNotNull("the rounded card keeps its own frame and shadow",
             card.getBackground());
         assertEquals("the card must sit flush against the composer root's top",
             0, ((ViewGroup.MarginLayoutParams) card.getLayoutParams()).topMargin);
 
         // Resting clearance is transcript padding only; scrolling adds nothing
-        // above the card, so text disappears exactly at the card's top edge.
+        // above the seat, so text disappears exactly at the seat's top edge.
         assertEquals(16 * root.getResources().getDisplayMetrics().density,
             root.<View>findViewById(R.id.kilux_transcript).getPaddingBottom(), 0.5f);
+    }
+
+    /** Corner radii as [tl, tl, tr, tr, br, br, bl, bl], matching getCornerRadii. */
+    private static float[] cornerRadii(Drawable drawable) {
+        assertTrue("seat fill must be a shape drawable",
+            drawable instanceof GradientDrawable);
+        return ((GradientDrawable) drawable).getCornerRadii();
     }
 
     /**

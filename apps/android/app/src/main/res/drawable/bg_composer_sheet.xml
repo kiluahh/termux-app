@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 输入区面板（composer seat）：几何尺寸照输入卡来——左右各 16dp、宽度与卡片相同；
+     圆角同样 28dp，但只给上两角，下缘直角一路落到窗口底部。
+     面板本身不描边（边框只由圆角输入卡自己画），这里只画 page 底色：
+     底色从卡片上沿往下盖住转录，上沿两个圆角之外的缺口留给滚过去的文字。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/kilux_page" />
+    <corners
+        android:topLeftRadius="28dp"
+        android:topRightRadius="28dp" />
+</shape>
