@@ -31,7 +31,17 @@ fi
 
 SEQ=$((COUNT + 1))
 VERSION_NAME="${TODAY}.${SEQ}"
-VERSION_CODE="${TODAY_CODE}${SEQ}"
+
+# versionCode 必须单调递增，否则 Android 会把新包当成降级拒装。纯字符串拼接
+# 做不到：20261128 + "52" = 2026112852（10 位），20261129 + "2" = 202611292
+# （9 位），后者反而更小，"2026.11.29.2" 装不到 "2026.11.28.52" 上面。
+# 改成 日期 * 100 + 当日序号：20261128.52 -> 2026112852（与旧值一致），
+# 20261129.2 -> 2026112902，仍在 int 范围内（2026112999 < 2147483647）。
+if [ "$SEQ" -gt 99 ]; then
+    echo "Error: $VERSION_NAME is the ${SEQ}th release today; versionCode would overflow" >&2
+    exit 1
+fi
+VERSION_CODE=$((TODAY_CODE * 100 + SEQ))
 
 if $DRY_RUN; then
     echo "Would set version: $VERSION_NAME (code: $VERSION_CODE)"

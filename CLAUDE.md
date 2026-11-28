@@ -137,7 +137,7 @@ extraction trigger (`apps/android/app/src/main/assets/kilux/VERSION`). UI code m
 `KiluxVersion.name()` / `BuildConfig.VERSION_NAME`, never a literal.
 
 - **versionName**: `YYYY.MM.DD.N` (e.g. `2026.05.20.1`) in `apps/android/app/build.gradle`
-- **versionCode**: `YYYYMMDDN` integer (e.g. `202605201`)
+- **versionCode**: `YYYYMMDD * 100 + N` integer, N = same-day sequence (e.g. `2026.05.20.1` -> `2026052001`). Must stay monotonic, or Android rejects the new build as a downgrade.
 - **Changelogs**: `changelogs/YYYY.MM.DD.N.md` — one file per version
 - Sequence N auto-increments by scanning existing changelogs for the current date
 - `TERMUX_APP_BASED_ON` in `TermuxConstants.java` — always keep in sync with upstream base version
