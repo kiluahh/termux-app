@@ -425,7 +425,10 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
         // The terminal buffer is not meant to be read from a background thread, so the transcript
         // is captured on the UI thread and only the file write happens in the background.
-        String transcript = ShellUtils.getTerminalSessionTranscriptText(session, false, false);
+        // 导出文件按真实内容走：屏幕宽度导致的自动折行要接回去，否则 txt 里全是
+        // 半截行。终端自己记录的折行标记才是依据（joinFullLines 会误伤写满一行
+        // 的普通行）。
+        String transcript = ShellUtils.getTerminalSessionTranscriptTextWithWrappedLinesJoined(session, false);
         if (transcript == null) {
             mActivity.showToast(mActivity.getString(R.string.msg_export_transcript_unavailable), true);
             return true;

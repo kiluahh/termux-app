@@ -49,6 +49,18 @@ public final class TerminalBuffer {
         return getSelectedText(0, -getActiveTranscriptRows(), mColumns, mScreenRows, true, true).trim();
     }
 
+    /**
+     * 整屏文本，只把「因为屏幕宽度而折行」的行接回去。
+     *
+     * <p>和 {@link #getTranscriptTextWithFullLinesJoined()} 的区别：那个还会把恰好写满
+     * 一行的普通行也接起来（{@code joinFullLines}），导出文件时会吃掉真正的换行。
+     * 这里只用 {@code joinBackLines}，按终端自己记录的折行标记拼接，屏幕窄导致的
+     * 断行不再出现在文本里。
+     */
+    public String getTranscriptTextWithWrappedLinesJoined() {
+        return getSelectedText(0, -getActiveTranscriptRows(), mColumns, mScreenRows, true, false).trim();
+    }
+
     public String getSelectedText(int selX1, int selY1, int selX2, int selY2) {
         return getSelectedText(selX1, selY1, selX2, selY2, true);
     }

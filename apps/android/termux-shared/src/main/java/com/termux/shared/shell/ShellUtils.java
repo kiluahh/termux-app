@@ -73,4 +73,26 @@ public class ShellUtils {
         return transcriptText;
     }
 
+    /**
+     * 整屏文本，只把屏幕宽度造成的自动折行接回去（导出 txt 用）。
+     * 真正的换行保留，折行处不插入换行符。
+     */
+    public static String getTerminalSessionTranscriptTextWithWrappedLinesJoined(
+        TerminalSession terminalSession, boolean trim) {
+        if (terminalSession == null) return null;
+
+        TerminalEmulator terminalEmulator = terminalSession.getEmulator();
+        if (terminalEmulator == null) return null;
+
+        TerminalBuffer terminalBuffer = terminalEmulator.getScreen();
+        if (terminalBuffer == null) return null;
+
+        String transcriptText = terminalBuffer.getTranscriptTextWithWrappedLinesJoined();
+        if (transcriptText == null) return null;
+
+        if (trim) transcriptText = transcriptText.trim();
+
+        return transcriptText;
+    }
+
 }

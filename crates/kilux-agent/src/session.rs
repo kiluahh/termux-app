@@ -104,7 +104,12 @@ impl Session {
                 .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
                 .map(|d| d.as_millis())
                 .unwrap_or(0);
-            let meta = Session { id: stem.to_string(), path: path.clone() }.meta();
+            let handle = Session { id: stem.to_string(), path: path.clone() };
+            // 空会话不进列表：它就是「点了新会话但什么都没发」留下的壳（DSH 的 blank）。
+            if handle.is_blank() {
+                continue;
+            }
+            let meta = handle.meta();
             let title = meta
                 .get("title")
                 .and_then(Value::as_str)
@@ -278,6 +283,24 @@ impl Session {
         text.lines()
             .filter_map(|line| serde_json::from_str::<Value>(line).ok())
             .collect()
+    }
+
+    /// 一条消息都没发过的会话（DSH 的 blank）：只有 session/model/pin 这类元数据行。
+    ///
+    /// 侧边栏不列它们，新建会话时也优先复用/清理它们——否则每点一次「新会话」
+    /// 都会在列表里留下一个空壳。
+    pub fn is_blank(&self) -> bool {
+        !self.log().iter().any(|row| {
+            match row.get("type").and_then(Value::as_str).unwrap_or_default() {
+                "message" => row
+                    .get("message")
+                    .and_then(|message| message.get("role"))
+                    .and_then(Value::as_str)
+                    .is_some_and(|role| role != "system"),
+                "reasoning" | "usage" | "compaction" | "error" | "cancelled" => true,
+                _ => false,
+            }
+        })
     }
 
     /// Every parsed log row, in file order.

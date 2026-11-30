@@ -569,7 +569,23 @@ async fn create_session(
         }
         _ => state.cfg.workspace.clone(),
     };
-    match Session::create(&state.cfg.state_dir(), &workspace) {
+    // 复用同一工作区里已经存在的空会话（DSH 的 reuse-or-create）：连点「新会话」
+    // 不会攒出一堆空壳；同一轮里把其它空壳一并删掉。
+    let state_dir = state.cfg.state_dir();
+    let mut reused = None;
+    for id in Session::list(&state_dir).unwrap_or_default() {
+        let Ok(existing) = Session::open(&state_dir, &id) else { continue };
+        if !existing.is_blank() {
+            continue;
+        }
+        let same_workspace = existing.workspace(&state.cfg.workspace) == workspace;
+        if reused.is_none() && same_workspace {
+            reused = Some(existing);
+        } else {
+            let _ = std::fs::remove_file(&existing.path);
+        }
+    }
+    match reused.map(Ok).unwrap_or_else(|| Session::create(&state_dir, &workspace)) {
         Ok(session) => {
             // The settings screen's 权限 row decides the knobs new sessions start with.
             let preset_owned = state.settings.lock().unwrap().preset.clone();
@@ -2638,6 +2654,59 @@ mod tests {
         assert_eq!(body["presets"].as_array().unwrap().len(), 3);
     }
 
+    /// 点了「新会话」但一条消息都没发：侧边栏里不该出现这个空壳。
+    #[tokio::test]
+    async fn blank_sessions_stay_out_of_the_sidebar() {
+        let state = test_state();
+        let app = router(state.clone());
+        let (status, body) = call(app.clone(), authed("POST", "/v1/sessions", &state.token, None)).await;
+        assert_eq!(status, StatusCode::CREATED, "{body}");
+        let id = body["id"].as_str().unwrap().to_string();
+
+        let (_, listed) = call(app.clone(), authed("GET", "/v1/sessions", &state.token, None)).await;
+        let ids: Vec<&str> = listed["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|row| row["id"].as_str())
+            .collect();
+        assert!(!ids.contains(&id.as_str()), "blank session must be hidden: {listed}");
+
+        // 发过消息之后就正常出现。
+        let opened = Session::open(&state.cfg.state_dir(), &id).unwrap();
+        opened.record(&json!({"role": "user", "content": "hi"})).unwrap();
+        let (_, listed) = call(app, authed("GET", "/v1/sessions", &state.token, None)).await;
+        let ids: Vec<&str> = listed["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|row| row["id"].as_str())
+            .collect();
+        assert!(ids.contains(&id.as_str()));
+    }
+
+    /// 连点「新会话」复用同一个空会话，其它工作区的空壳顺手清掉。
+    #[tokio::test]
+    async fn creating_a_session_reuses_and_prunes_blank_ones() {
+        let state = test_state();
+        let app = router(state.clone());
+
+        let (_, first) = call(app.clone(), authed("POST", "/v1/sessions", &state.token, None)).await;
+        let first_id = first["id"].as_str().unwrap().to_string();
+
+        // 另一个工作区留下的空壳：下次建会话时应被删掉。
+        let other = state.cfg.home.join("other-workspace");
+        std::fs::create_dir_all(&other).unwrap();
+        let stale = Session::create(&state.cfg.state_dir(), &other).unwrap();
+        let stale_path = stale.path.clone();
+        assert!(stale_path.exists());
+
+        let (status, second) = call(app, authed("POST", "/v1/sessions", &state.token, None)).await;
+        assert_eq!(status, StatusCode::CREATED, "{second}");
+        assert_eq!(second["id"], first_id.as_str(), "the blank session is reused");
+        assert!(!stale_path.exists(), "stale blank sessions are pruned");
+    }
+
     #[tokio::test]
     async fn sessions_record_their_agent_preset_and_can_switch_it() {
         let state = test_state();
@@ -2651,6 +2720,12 @@ mod tests {
         assert_eq!(status, StatusCode::CREATED, "{body}");
         let id = body["id"].as_str().unwrap().to_string();
         assert_eq!(body["preset"], "chat");
+
+        // 空会话（还没发过消息）不会出现在侧边栏里，所以先写一条用户消息。
+        let opened = Session::open(&state.cfg.state_dir(), &id).unwrap();
+        assert!(opened.is_blank());
+        opened.record(&json!({"role": "user", "content": "hi"})).unwrap();
+        assert!(!opened.is_blank());
 
         let (_, body) = call(app.clone(), authed("GET", "/v1/sessions", &state.token, None)).await;
         let item = body["items"]
