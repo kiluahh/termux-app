@@ -28,6 +28,7 @@ pub fn schemas() -> Vec<Value> {
         subagent::schema(),
         terminal::sessions_schema(),
         terminal::terminal_schema(),
+        terminal::input_schema(),
         termux_api::schema(),
     ];
     schemas.extend(schedule::schemas());
@@ -106,6 +107,7 @@ pub async fn execute(name: &str, args: &Value, cfg: &Config, access: Access, esc
         "subagent" => subagent::run(cfg, args, access).await,
         "termux_sessions" => terminal::sessions(cfg).await,
         "termux_terminal" => terminal::terminal(cfg, args, escaped).await,
+        "termux_input" => terminal::input(cfg, args, escaped).await,
         "termux_api" => termux_api::run(cfg, args, escaped).await,
         "schedule_create" => schedule::create(cfg, args),
         "schedule_list" => schedule::list(cfg),
@@ -198,6 +200,17 @@ mod tests {
         assert_eq!(names(&schemas_mounted(&cfg, &mounted, &skills)), vec!["bash"]);
         mounted.insert("tool-skill".to_string());
         assert_eq!(names(&schemas_mounted(&cfg, &mounted, &skills)), vec!["bash", "skill"]);
+    }
+
+    #[test]
+    fn terminal_tools_are_advertised_together_when_the_capability_is_mounted() {
+        let cfg = Config::for_tests();
+        let mut mounted = BTreeSet::new();
+        mounted.insert("tool-termux-terminal".to_string());
+        assert_eq!(
+            names(&schemas_mounted(&cfg, &mounted, &[])),
+            vec!["termux_sessions", "termux_terminal", "termux_input"]
+        );
     }
 
     #[test]

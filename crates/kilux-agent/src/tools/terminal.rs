@@ -47,6 +47,96 @@ pub fn terminal_schema() -> Value {
     )
 }
 
+pub fn input_schema() -> Value {
+    super::schema(
+        "termux_input",
+        "Type into a Termux terminal session by index: write `text` exactly as given, press `keys`, or both (text first). No Enter is added automatically — put a newline in `text` or add \"enter\" to `keys` to run a command. Key syntax: `ctrl+c`, `alt+shift+up`, `f5`, `esc`; also `tab`, `enter`, `space`, `backspace`, `delete`, `insert`, `home`, `end`, `pageup`, `pagedown`, `up`/`down`/`left`/`right`, `f1`..`f12`. Every injection asks the user for approval.",
+        json!({
+            "index": {
+                "type": "integer",
+                "description": "Session index from `termux_sessions` (1-based, same as the drawer's [N])."
+            },
+            "text": {
+                "type": "string",
+                "description": "Characters to write exactly as given (a trailing newline runs the command)."
+            },
+            "keys": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Key combinations pressed in order after `text`, e.g. [\"ctrl+c\"] or [\"up\", \"enter\"]."
+            }
+        }),
+        &["index"],
+    )
+}
+
+/// 往第 `index` 个会话里写文本和按键。
+///
+/// `escaped` 标记审批通过后的重试：每次注入都要先批准。
+pub async fn input(cfg: &Config, args: &Value, escaped: bool) -> Result<String> {
+    let index = args
+        .get("index")
+        .and_then(Value::as_u64)
+        .filter(|index| *index >= 1)
+        .ok_or_else(|| anyhow::anyhow!("missing or invalid `index` (1-based session number)"))?;
+    let text = args.get("text").and_then(Value::as_str).unwrap_or_default();
+    let keys: Vec<&str> = args
+        .get("keys")
+        .and_then(Value::as_array)
+        .map(|list| list.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+
+    if text.is_empty() && keys.is_empty() {
+        bail!("give `text` or `keys` to type into the terminal");
+    }
+    if text.contains('\0') {
+        bail!("`text` cannot contain NUL");
+    }
+
+    if !escaped {
+        return Err(Escalation::new(format!(
+            "type {} into terminal [{index}]; approve to send it",
+            preview(text, &keys)
+        )));
+    }
+
+    let raw = call(cfg, &input_arguments(index, text, &keys)).await?;
+    if raw.is_empty() {
+        return Ok(format!("sent input to terminal [{index}]"));
+    }
+    Ok(raw)
+}
+
+/// 列表用的标题：text 压成一行、截断，按键原样列出。
+fn preview(text: &str, keys: &[&str]) -> String {
+    let mut parts = Vec::new();
+    if !text.is_empty() {
+        let visible: String = text
+            .chars()
+            .flat_map(|character| match character {
+                '\n' => "⏎".chars().collect::<Vec<_>>(),
+                '\r' => "␍".chars().collect(),
+                '\t' => "⇥".chars().collect(),
+                other => vec![other],
+            })
+            .collect();
+        parts.push(format!("`{}`", truncate_chars(&visible, 60)));
+    }
+    if !keys.is_empty() {
+        parts.push(keys.join(", "));
+    }
+    parts.join(" + ")
+}
+
+fn truncate_chars(text: &str, max: usize) -> String {
+    if text.chars().count() <= max {
+        return text.to_string();
+    }
+    let mut shortened: String = text.chars().take(max).collect();
+    shortened.push('…');
+    shortened
+}
+
 /// 列出终端会话，渲染成 `[序号] 名字 — 标题`。
 pub async fn sessions(cfg: &Config) -> Result<String> {
     let raw = call(cfg, &list_arguments()).await?;
@@ -83,6 +173,27 @@ fn list_arguments() -> Vec<String> {
         .iter()
         .map(|argument| argument.to_string())
         .collect()
+}
+
+fn input_arguments(index: u64, text: &str, keys: &[&str]) -> Vec<String> {
+    let mut argv: Vec<String> = [
+        "Session", "--es", "action", "input", "--ei", "index",
+    ]
+    .iter()
+    .map(|argument| argument.to_string())
+    .collect();
+    argv.push(index.to_string());
+    if !text.is_empty() {
+        argv.push("--es".to_string());
+        argv.push("text".to_string());
+        argv.push(text.to_string());
+    }
+    if !keys.is_empty() {
+        argv.push("--esa".to_string());
+        argv.push("keys".to_string());
+        argv.push(keys.join(","));
+    }
+    argv
 }
 
 fn content_arguments(index: u64, lines: u64) -> Vec<String> {
@@ -265,6 +376,75 @@ mod tests {
         assert!(escalation.reason.contains("terminal [1]"), "{}", escalation.reason);
         assert!(escalation.reason.contains("5 lines"), "{}", escalation.reason);
         assert!(escalation.reason.contains("approve"), "{}", escalation.reason);
+    }
+
+    #[test]
+    fn input_schema_requires_index_and_names_text_and_keys() {
+        let schema = input_schema();
+        assert_eq!(schema["function"]["name"], "termux_input");
+        assert_eq!(schema["function"]["parameters"]["properties"]["index"]["type"], "integer");
+        assert_eq!(schema["function"]["parameters"]["properties"]["text"]["type"], "string");
+        assert_eq!(schema["function"]["parameters"]["properties"]["keys"]["type"], "array");
+        assert_eq!(schema["function"]["parameters"]["required"], json!(["index"]));
+        let description = schema["function"]["description"].as_str().unwrap();
+        assert!(description.contains("ctrl+c"), "description should show the key syntax: {description}");
+        assert!(description.contains("No Enter"), "description should say Enter is not automatic: {description}");
+    }
+
+    #[test]
+    fn input_arguments_include_text_and_keys_only_when_given() {
+        assert_eq!(
+            input_arguments(2, "ls -la", &["ctrl+c", "enter"]),
+            vec![
+                "Session", "--es", "action", "input", "--ei", "index", "2",
+                "--es", "text", "ls -la", "--esa", "keys", "ctrl+c,enter"
+            ]
+        );
+        assert_eq!(
+            input_arguments(1, "", &["esc"]),
+            vec!["Session", "--es", "action", "input", "--ei", "index", "1", "--esa", "keys", "esc"]
+        );
+    }
+
+    #[test]
+    fn typing_escalates_with_a_readable_preview() {
+        let cfg = Config::for_tests();
+        let args = json!({"index": 1, "text": "ls -la\n", "keys": ["ctrl+c"]});
+        let error = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(input(&cfg, &args, false))
+            .unwrap_err();
+        let escalation = error.downcast::<Escalation>().expect("escalation");
+        assert!(escalation.reason.contains("`ls -la⏎`"), "{}", escalation.reason);
+        assert!(escalation.reason.contains("ctrl+c"), "{}", escalation.reason);
+        assert!(escalation.reason.contains("terminal [1]"), "{}", escalation.reason);
+        assert!(escalation.reason.contains("approve"), "{}", escalation.reason);
+    }
+
+    #[test]
+    fn typing_without_text_or_keys_is_refused_before_asking() {
+        let cfg = Config::for_tests();
+        let error = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(input(&cfg, &json!({"index": 1}), false))
+            .unwrap_err();
+        assert!(error.to_string().contains("`text` or `keys`"), "{error}");
+    }
+
+    #[test]
+    fn typing_rejects_text_with_a_nul_byte() {
+        let cfg = Config::for_tests();
+        let error = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(input(&cfg, &json!({"index": 1, "text": "a\u{0}b"}), false))
+            .unwrap_err();
+        assert!(error.to_string().contains("NUL"), "{error}");
     }
 
     #[test]

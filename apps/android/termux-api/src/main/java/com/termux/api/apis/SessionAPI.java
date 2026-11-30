@@ -10,6 +10,7 @@ import com.termux.shared.shell.ShellUtils;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.shell.TermuxShellManager;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
+import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 
 import java.util.List;
@@ -40,11 +41,20 @@ public class SessionAPI {
     public static void onReceive(TermuxApiReceiver apiReceiver, final Context context, Intent intent) {
         Logger.logDebug(LOG_TAG, "onReceive");
 
-        if ("content".equals(intent.getStringExtra("action"))) {
+        String action = intent.getStringExtra("action");
+        if ("content".equals(action)) {
             int index = intent.getIntExtra("index", -1);
             int lines = clampLines(intent.getIntExtra("lines", DEFAULT_LINES));
             final String text = content(index, lines);
             ResultReturner.returnData(apiReceiver, intent, out -> out.print(text));
+            return;
+        }
+        if ("input".equals(action)) {
+            final String result = input(
+                intent.getIntExtra("index", -1),
+                intent.getStringExtra("text"),
+                intent.getStringArrayExtra("keys"));
+            ResultReturner.returnData(apiReceiver, intent, out -> out.print(result));
             return;
         }
 
@@ -80,6 +90,32 @@ public class SessionAPI {
 
         String text = ShellUtils.getTerminalSessionTranscriptTextTail(session, lines);
         return text == null ? "" : text;
+    }
+
+    /** 往第 {@code index} 个会话里写文本和按键。 */
+    private static String input(int index, String text, String[] keys) {
+        List<TermuxSession> sessions = sessions();
+        if (sessions == null) return "ERROR: terminal sessions are not available";
+        if (index < 1 || index > sessions.size()) {
+            return "ERROR: no terminal session [" + index + "] (there are " + sessions.size() + ")";
+        }
+
+        TerminalSession session = terminalSession(sessions.get(index - 1));
+        if (session == null) return "ERROR: terminal session [" + index + "] is not running";
+        TerminalEmulator emulator = session.getEmulator();
+        if (emulator == null) return "ERROR: terminal session [" + index + "] has no emulator";
+
+        String encoded;
+        try {
+            encoded = TerminalInput.encode(text, keys,
+                emulator.isCursorKeysApplicationMode(), emulator.isKeypadApplicationMode());
+        } catch (IllegalArgumentException error) {
+            return "ERROR: " + error.getMessage();
+        }
+        if (encoded.isEmpty()) return "ERROR: nothing to send; pass `text` or `keys`";
+
+        session.write(encoded);
+        return "sent " + encoded.length() + " characters to terminal [" + index + "]";
     }
 
     /** 编码一条会话行；名字/标题里自带的制表符和换行会破坏逐行解析，压平成空格。 */
