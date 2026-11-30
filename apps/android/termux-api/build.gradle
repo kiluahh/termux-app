@@ -39,6 +39,9 @@ dependencies {
     implementation "androidx.preference:preference:1.2.1"
 
     implementation project(":termux-shared")
+    implementation project(":terminal-emulator")
 
     implementation "com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava"
+
+    testImplementation "junit:junit:4.13.2"
 }

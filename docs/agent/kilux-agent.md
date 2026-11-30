@@ -21,13 +21,22 @@ Apache-2.0，只做设计参考、不复制代码）。
 ## 2. 工具
 
 `bash` / `read` / `write` / `edit` / `glob` / `grep` / `web_search` / `web_fetch` / `subagent` / `termux_api` /
-`schedule_create` / `schedule_list` / `schedule_delete`（自动化任务，见 `automation-api.md`），
-以及**只有会话里真有技能时才广告**的 `skill`（见 2.1）。
+`termux_sessions` / `termux_terminal` / `schedule_create` / `schedule_list` / `schedule_delete`
+（自动化任务，见 `automation-api.md`），以及**只有会话里真有技能时才广告**的 `skill`（见 2.1）。
 
 `termux_api` 覆盖 Kilux APK 自带的 57 个 Termux:API 命令（电池、剪贴板、通知、短信、相机、
 传感器、WiFi、TTS、SAF……）。入参 `{command, args[]}`，参数就是命令自己的命令行参数，
 不确定时先 `-h`（脚本自带 usage）。门控只看**是否改设备**：读取类直接跑，
 `toast`/`notification`/`sms-send`/`camera-photo`/`dialog` 这类走审批。
+
+`termux_sessions` 列出抽屉里的终端会话（序号 / 名字 / 标题），序号就是界面上的 `[N]`；
+标题优先取程序设置的 OSC 标题，没有就显示当前目录（`~` 开头），普通 shell 不会只剩空标题；
+`termux_terminal` 按序号读该会话最近 `lines` 条逻辑行（默认 10，上限 1000）：从最新一条
+往上数，屏幕宽度造成的折行算一条且不会被从中间切开，输出仍按屏幕顺序（旧 → 新）。
+内核进程看不到 App 的 `TerminalSession`，所以这两个工具借 App 内置的 Termux:API 通道转一圈：
+`$PREFIX/libexec/termux-api Session …` → 广播 → App 进程里的 `SessionAPI`，由它在 UI 线程
+取快照（`TerminalBuffer.getTranscriptTextTail`，拼接规则同导出的「折行接回去」）。
+列标题只读、不审批；**读正文每次都要审批**。
 
 工具不再自己判断策略，而是接收**当前沙箱模式**，并用两类结果返回：
 

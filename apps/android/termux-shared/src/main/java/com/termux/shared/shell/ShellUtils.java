@@ -95,4 +95,21 @@ public class ShellUtils {
         return transcriptText;
     }
 
+    /**
+     * 最近 {@code maxLines} 条逻辑行的正文（Agent 读终端内容用）。
+     * 拼接规则和 {@link #getTerminalSessionTranscriptTextWithWrappedLinesJoined(TerminalSession, boolean)}
+     * 一样，折行算一条且不会被从中间切开。
+     */
+    public static String getTerminalSessionTranscriptTextTail(TerminalSession terminalSession, int maxLines) {
+        if (terminalSession == null) return null;
+
+        TerminalEmulator terminalEmulator = terminalSession.getEmulator();
+        if (terminalEmulator == null) return null;
+
+        TerminalBuffer terminalBuffer = terminalEmulator.getScreen();
+        if (terminalBuffer == null) return null;
+
+        return terminalBuffer.getTranscriptTextTail(maxLines);
+    }
+
 }

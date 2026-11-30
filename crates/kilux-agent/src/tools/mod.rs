@@ -5,6 +5,7 @@ pub mod fs;
 pub mod schedule;
 pub mod search;
 pub mod subagent;
+pub mod terminal;
 pub mod termux_api;
 pub mod web;
 
@@ -25,6 +26,8 @@ pub fn schemas() -> Vec<Value> {
         web::fetch_schema(),
         web::search_schema(),
         subagent::schema(),
+        terminal::sessions_schema(),
+        terminal::terminal_schema(),
         termux_api::schema(),
     ];
     schemas.extend(schedule::schemas());
@@ -101,6 +104,8 @@ pub async fn execute(name: &str, args: &Value, cfg: &Config, access: Access, esc
         "web_fetch" => web::fetch(cfg, args).await,
         "web_search" => web::search(cfg, args).await,
         "subagent" => subagent::run(cfg, args, access).await,
+        "termux_sessions" => terminal::sessions(cfg).await,
+        "termux_terminal" => terminal::terminal(cfg, args, escaped).await,
         "termux_api" => termux_api::run(cfg, args, escaped).await,
         "schedule_create" => schedule::create(cfg, args),
         "schedule_list" => schedule::list(cfg),

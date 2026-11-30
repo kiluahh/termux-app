@@ -83,7 +83,7 @@ pub static CAPABILITIES: &[Capability] = &[
         id: "tool-termux-api",
         group: SESSION,
         title: "Termux API 工具",
-        description: "调用手机能力：剪贴板、通知、传感器、相机等 Termux:API 接口。",
+        description: "调用手机能力：剪贴板、通知、传感器、相机等 Termux:API 接口，以及查看终端会话列表和屏幕内容。",
     },
     Capability {
         id: "tool-skill",
@@ -152,7 +152,7 @@ pub fn tool_capability(tool: &str) -> Option<&'static str> {
         "web_fetch" => Some("tool-web"),
         "web_search" => Some("tool-web"),
         "subagent" => Some("tool-subagent"),
-        "termux_api" => Some("tool-termux-api"),
+        "termux_api" | "termux_sessions" | "termux_terminal" => Some("tool-termux-api"),
         "skill" => Some("tool-skill"),
         "schedule_create" | "schedule_list" | "schedule_delete" => Some("tool-schedule"),
         _ => None,
@@ -249,6 +249,8 @@ mod tests {
         assert_eq!(tool_capability("web_fetch"), Some("tool-web"));
         assert_eq!(tool_capability("web_search"), Some("tool-web"));
         assert_eq!(tool_capability("termux_api"), Some("tool-termux-api"));
+        assert_eq!(tool_capability("termux_sessions"), Some("tool-termux-api"));
+        assert_eq!(tool_capability("termux_terminal"), Some("tool-termux-api"));
         assert_eq!(tool_capability("skill"), Some("tool-skill"));
         assert_eq!(tool_capability("schedule_create"), Some("tool-schedule"));
         assert_eq!(tool_capability("schedule_list"), Some("tool-schedule"));

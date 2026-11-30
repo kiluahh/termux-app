@@ -61,6 +61,43 @@ public final class TerminalBuffer {
         return getSelectedText(0, -getActiveTranscriptRows(), mColumns, mScreenRows, true, false).trim();
     }
 
+    /**
+     * 屏幕尾部最近 {@code maxLines} 条逻辑行，拼接规则和
+     * {@link #getTranscriptTextWithWrappedLinesJoined()} 一样。
+     *
+     * <p>从最后一条有内容的行往上数：屏幕底部的空白行不算内容；一条逻辑行被屏幕宽度
+     * 折成几行时只算一条，而且不会从折行中间切开（最后一条逻辑行哪怕已经满额，也
+     * 要把它的上半截带上）。所以 {@code maxLines} 是「条数」，返回的物理行可能更多。
+     */
+    public String getTranscriptTextTail(int maxLines) {
+        if (maxLines < 1) maxLines = 1;
+        final int top = -mActiveTranscriptRows;
+        int last = mScreenRows - 1;
+        while (last >= top && isRowBlank(last)) last--;
+        if (last < top) return "";
+
+        int start = last;
+        while (start > top && isWrappedInto(start)) start--;
+        int counted = 1;
+        while (start > top && counted < maxLines) {
+            start--;
+            counted++;
+            while (start > top && isWrappedInto(start)) start--;
+        }
+        return getSelectedText(0, start, mColumns, last, true, false).trim();
+    }
+
+    /** 这一行是不是上一行折下来的续行（上一行写了宽度上限并标记了折行）。 */
+    private boolean isWrappedInto(int row) {
+        int previous = row - 1;
+        return !isRowBlank(previous) && getLineWrap(previous);
+    }
+
+    private boolean isRowBlank(int row) {
+        TerminalRow line = mLines[externalToInternalRow(row)];
+        return line == null || line.isBlank();
+    }
+
     public String getSelectedText(int selX1, int selY1, int selX2, int selY2) {
         return getSelectedText(selX1, selY1, selX2, selY2, true);
     }
