@@ -64,7 +64,9 @@ public final class KiluxAssets {
         }
         File agentDir = new File(home, AGENT_DIR);
         File stampFile = new File(agentDir, "VERSION");
-        String wanted = version(context);
+        // 版本戳必须带上 APK 的安装时间：同一个版本号重打包（打补丁、只换内核
+        // 二进制）时 VERSION 内容不变，只看版本号会一直用旧的内核。
+        String wanted = version(context) + "+" + installStamp(context);
 
         File binary = new File(home, AGENT_BINARY_PATH);
         if (binary.isFile() && !wanted.isEmpty() && wanted.equals(readFile(stampFile))) {
@@ -85,6 +87,17 @@ public final class KiluxAssets {
             sLastError = String.valueOf(error.getMessage());
             Logger.logStackTraceWithMessage(LOG_TAG, "Failed to extract agent assets", error);
             return RESULT_FAILED;
+        }
+    }
+
+    /** APK 的安装时间，用作版本戳的一部分；取不到时退化为 0。 */
+    private static long installStamp(Context context) {
+        try {
+            return context.getPackageManager()
+                .getPackageInfo(context.getPackageName(), 0)
+                .lastUpdateTime;
+        } catch (Exception ignored) {
+            return 0L;
         }
     }
 
