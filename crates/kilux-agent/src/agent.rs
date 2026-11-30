@@ -78,6 +78,39 @@ pub struct Attachment {
 /// 事件回调；`run` 不关心接收端是谁。
 pub type EventSink = Arc<dyn Fn(AgentEvent) + Send + Sync>;
 
+/// 正在跑的轮次里，用户插话先排在这里，到下一个步骤边界才落库。
+///
+/// 对应 DSH 的 agent inbox `next-step`：`steer()` 只入队，`preStep()` 在步骤
+/// 边界 `claim()`，然后 `step()` 才 `append('user/message')`。直接写日志会把
+/// 一行 user 插到 `tool_calls` 和它的 `tool_result` 之间，provider 对每个
+/// tool_use 要求紧跟着唯一一条结果，于是整条历史被判成非法。
+pub type SteerQueue = Arc<std::sync::Mutex<Vec<String>>>;
+
+/// 把队列里的插话落成 `steer` 行。只在步骤边界调用：那时上一步的整批工具
+/// 结果都已经写完了，所以插话永远排在它们后面。
+fn record_pending_steers(session: &Session, steers: &SteerQueue) -> Result<usize> {
+    let pending: Vec<String> = {
+        let mut queue = steers.lock().unwrap_or_else(|poison| poison.into_inner());
+        std::mem::take(&mut *queue)
+    };
+    if pending.is_empty() {
+        return Ok(0);
+    }
+    let total = pending.len();
+    for (index, text) in pending.iter().enumerate() {
+        let message = json!({"role": "user", "content": text, "steer": true});
+        if let Err(err) = session.record(&message) {
+            // 没写成功的放回队首，下一次步骤边界再试，不吞掉用户的话。
+            let mut queue = steers.lock().unwrap_or_else(|poison| poison.into_inner());
+            let mut rest = pending[index..].to_vec();
+            rest.extend(std::mem::take(&mut *queue));
+            *queue = rest;
+            return Err(err);
+        }
+    }
+    Ok(total)
+}
+
 /// Run one user turn to completion, persisting every message.
 pub async fn run(
     cfg: &Config,
@@ -88,6 +121,7 @@ pub async fn run(
     on_event: Option<EventSink>,
     gate: Gate,
     cancel: Option<Arc<AtomicBool>>,
+    steers: Option<SteerQueue>,
 ) -> Result<()> {
     let sink: EventSink = on_event.unwrap_or_else(|| Arc::new(|_| {}));
     let emit = |event: AgentEvent| sink(event);
@@ -117,6 +151,11 @@ pub async fn run(
     for step in 1..=cfg.max_steps {
         if cancel.as_ref().is_some_and(|flag| flag.load(Ordering::Relaxed)) {
             return Err(cancelled_error());
+        }
+        // DSH 的 pre-step：插话这一步才落库，因此它永远排在上一步的工具结果
+        // 之后，不会出现在 tool_calls 和 tool_result 之间。
+        if let Some(queue) = steers.as_ref() {
+            record_pending_steers(session, queue)?;
         }
         // Pressure is checked before the request, like DSH's pre-step hook.
         // A resumed session has no live usage yet, so the replay estimate
@@ -215,6 +254,15 @@ pub async fn run(
         session.record(&assistant)?;
 
         if result.tool_calls.is_empty() {
+            // 插话刚好赶在收尾时：这一轮不结束，再走一步把它接上。DSH 同样
+            // 只在 next-step 为空时才允许 turn 结束，否则刚才那句话永远没人答。
+            if step < cfg.max_steps {
+                if let Some(queue) = steers.as_ref() {
+                    if record_pending_steers(session, queue)? > 0 {
+                        continue;
+                    }
+                }
+            }
             emit(AgentEvent::TurnEnd);
             return Ok(());
         }
@@ -449,52 +497,63 @@ fn strip_steer_flag(mut message: Value) -> Value {
 /// one result per call, and rejecting the request forever is indistinguishable
 /// from a hung session. Before every request, fill each missing result with an
 /// explicit error so the model can see the failure and continue.
+///
+/// Ordering is repaired at the same time. Older builds wrote steering rows
+/// straight into the log, which could land a `user` message between a
+/// `tool_calls` row and its result; the result then looked missing, a synthetic
+/// one was emitted first, and the real one showed up a second time under the
+/// same id, which providers reject outright (`each tool_use must have a single
+/// result`). Results are therefore collected by id regardless of what sits
+/// between them, emitted once, right after their assistant row, and any tool
+/// row that no `tool_calls` row claims is dropped.
 fn repair_dangling_tool_calls(messages: Vec<Value>) -> Vec<Value> {
+    use std::collections::{HashMap, HashSet};
+
+    let mut results: HashMap<String, Value> = HashMap::new();
+    for message in &messages {
+        if message.get("role").and_then(Value::as_str) != Some("tool") {
+            continue;
+        }
+        let Some(id) = message.get("tool_call_id").and_then(Value::as_str) else { continue };
+        if id.is_empty() {
+            continue;
+        }
+        results.entry(id.to_string()).or_insert_with(|| message.clone());
+    }
+
+    let mut emitted: HashSet<String> = HashSet::new();
     let mut out = Vec::with_capacity(messages.len());
-    let mut index = 0;
-    while index < messages.len() {
-        let message = &messages[index];
-        out.push(message.clone());
-        if message.get("role").and_then(Value::as_str) != Some("assistant") {
-            index += 1;
+    for message in messages {
+        // Tool rows only travel with their assistant row, never on their own.
+        if message.get("role").and_then(Value::as_str) == Some("tool") {
             continue;
         }
-        let Some(calls) = message.get("tool_calls").and_then(Value::as_array) else {
-            index += 1;
-            continue;
-        };
-        let required: Vec<String> = calls
-            .iter()
-            .filter_map(|call| call.get("id").and_then(Value::as_str))
-            .filter(|id| !id.is_empty())
-            .map(str::to_string)
-            .collect();
-        if required.is_empty() {
-            index += 1;
-            continue;
-        }
-        let mut answered = std::collections::HashSet::new();
-        let mut next = index + 1;
-        while next < messages.len()
-            && messages[next].get("role").and_then(Value::as_str) == Some("tool")
-        {
-            if let Some(id) = messages[next].get("tool_call_id").and_then(Value::as_str) {
-                answered.insert(id.to_string());
-            }
-            out.push(messages[next].clone());
-            next += 1;
-        }
-        for id in required {
-            if answered.contains(&id) {
+        let calls: Vec<String> = message
+            .get("tool_calls")
+            .and_then(Value::as_array)
+            .map(|calls| {
+                calls
+                    .iter()
+                    .filter_map(|call| call.get("id").and_then(Value::as_str))
+                    .filter(|id| !id.is_empty())
+                    .map(str::to_string)
+                    .collect()
+            })
+            .unwrap_or_default();
+        out.push(message);
+        for id in calls {
+            if !emitted.insert(id.clone()) {
                 continue;
             }
-            out.push(json!({
-                "role": "tool",
-                "tool_call_id": id,
-                "content": "ERROR: this tool call did not return a result (the turn was interrupted). The tool may not have run; do not assume it did.",
-            }));
+            out.push(match results.get(&id) {
+                Some(result) => result.clone(),
+                None => json!({
+                    "role": "tool",
+                    "tool_call_id": id,
+                    "content": "ERROR: this tool call did not return a result (the turn was interrupted). The tool may not have run; do not assume it did.",
+                }),
+            });
         }
-        index = next;
     }
     out
 }
@@ -687,6 +746,87 @@ mod tests {
         assert_eq!(repaired[2]["tool_call_id"], "call-1");
         assert!(repaired[2]["content"].as_str().unwrap().contains("interrupted"));
         assert_eq!(repaired[3]["content"], "next");
+    }
+
+    /// 旧版把插话直接写进日志，于是历史里出现
+    /// assistant(tool_calls X) → user(插话) → tool(X)。修复后结果必须紧跟在
+    /// assistant 后面且只有一条，插话排到它之后。
+    #[test]
+    fn a_steer_between_a_tool_call_and_its_result_is_moved_after_the_result() {
+        let messages = vec![
+            json!({"role": "user", "content": "run it"}),
+            json!({"role": "assistant", "content": "", "tool_calls": [
+                {"id": "call-1", "type": "function", "function": {"name": "bash", "arguments": "{}"}}
+            ]}),
+            json!({"role": "user", "content": "用户名kilua"}),
+            json!({"role": "tool", "tool_call_id": "call-1", "content": "real output"}),
+        ];
+        let repaired = repair_dangling_tool_calls(messages);
+        assert_eq!(repaired.len(), 4);
+        assert_eq!(repaired[2]["role"], "tool");
+        assert_eq!(repaired[2]["tool_call_id"], "call-1");
+        assert_eq!("real output", repaired[2]["content"]);
+        assert_eq!(repaired[3]["content"], "用户名kilua");
+        let results = repaired.iter()
+            .filter(|message| message["tool_call_id"] == "call-1")
+            .count();
+        assert_eq!(1, results, "one tool_use may only carry one result");
+    }
+
+    /// 同一条历史被反复修复时，重复的结果行也只留第一条。
+    #[test]
+    fn duplicate_tool_results_are_collapsed() {
+        let messages = vec![
+            json!({"role": "assistant", "content": "", "tool_calls": [
+                {"id": "a", "type": "function", "function": {"name": "bash", "arguments": "{}"}}
+            ]}),
+            json!({"role": "tool", "tool_call_id": "a", "content": "first"}),
+            json!({"role": "tool", "tool_call_id": "a", "content": "second"}),
+        ];
+        let repaired = repair_dangling_tool_calls(messages);
+        assert_eq!(repaired.len(), 2);
+        assert_eq!(repaired[1]["content"], "first");
+    }
+
+    /// 没有 tool_calls 认领的结果行会让 provider 直接拒收，丢掉。
+    #[test]
+    fn orphan_tool_results_are_dropped() {
+        let messages = vec![
+            json!({"role": "user", "content": "hi"}),
+            json!({"role": "tool", "tool_call_id": "ghost", "content": "stray"}),
+        ];
+        let repaired = repair_dangling_tool_calls(messages);
+        assert_eq!(repaired.len(), 1);
+        assert_eq!(repaired[0]["content"], "hi");
+    }
+
+    /// 插话排队后由步骤边界统一落库：行是 steer、内容不丢，队列清空。
+    #[test]
+    fn pending_steers_are_recorded_at_the_step_boundary() {
+        let home = std::env::temp_dir().join(format!("kilux-steer-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(&home).unwrap();
+        let session = crate::session::Session::create(&home, std::path::Path::new("/tmp")).unwrap();
+        let queue: super::SteerQueue = std::sync::Arc::new(std::sync::Mutex::new(vec![
+            "first".to_string(),
+            "second".to_string(),
+        ]));
+
+        let recorded = super::record_pending_steers(&session, &queue).unwrap();
+        assert_eq!(2, recorded);
+        assert!(queue.lock().unwrap().is_empty());
+        let rows: Vec<serde_json::Value> = session.log().into_iter()
+            .filter(|row| row["type"] == "message")
+            .map(|row| row["message"].clone())
+            .collect();
+        assert_eq!(2, rows.len());
+        assert_eq!(rows[0], json!({"role": "user", "content": "first", "steer": true}));
+        assert_eq!(rows[1], json!({"role": "user", "content": "second", "steer": true}));
+
+        // 没东西可落时不写空行。
+        assert_eq!(0, super::record_pending_steers(&session, &queue).unwrap());
+        assert_eq!(2, session.log().iter().filter(|row| row["type"] == "message").count());
+        let _ = std::fs::remove_dir_all(&home);
     }
 
     #[test]

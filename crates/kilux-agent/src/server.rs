@@ -51,6 +51,7 @@ pub async fn serve(cfg: Config, port: u16) -> Result<()> {
         events: EventLog::new(),
         approvals: Approvals::default(),
         busy: BusySessions::default(),
+        steers: Arc::new(Mutex::new(HashMap::new())),
     };
     // The in-app client reads this file instead of scraping an HTTP page; it
     // lives beside the config, mode 600, owned by the same uid as the app.
@@ -97,9 +98,21 @@ pub(crate) struct AppState {
     events: EventLog,
     approvals: Approvals,
     busy: BusySessions,
+    /// 插话队列，按会话分开：请求进来只入队，正在跑的轮次在步骤边界取走。
+    steers: Arc<Mutex<HashMap<String, crate::agent::SteerQueue>>>,
 }
 
 impl AppState {
+    /// 该会话的插话队列；第一次用到时创建，turn 结束后清空但保留句柄。
+    fn steer(&self, id: &str) -> crate::agent::SteerQueue {
+        self.steers
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .entry(id.to_string())
+            .or_default()
+            .clone()
+    }
+
     /// Effective selection for one Session: its recorded model wins over the
     /// global default, so switching models in A does not repoint B.
     fn selection(&self, session: Option<&Session>) -> (Option<String>, Option<String>, Option<String>) {
@@ -1115,21 +1128,19 @@ async fn interject(
     if input.is_empty() {
         return error(StatusCode::BAD_REQUEST, "input is empty");
     }
-    let session = match Session::open(&state.cfg.state_dir(), &id) {
-        Ok(session) => session,
-        Err(err) => return error(StatusCode::NOT_FOUND, err),
-    };
+    // 只用来确认会话存在：插话本身不写日志，落库交给正在跑的轮次。
+    if let Err(err) = Session::open(&state.cfg.state_dir(), &id) {
+        return error(StatusCode::NOT_FOUND, err);
+    }
     if !state.busy.contains(&id) {
         return error(StatusCode::CONFLICT, "no open turn to interject into");
     }
-    // `steer` marks the row as part of the running turn, not a new turn; the
-    // field is stripped before the message reaches a provider.
-    let message = json!({"role": "user", "content": input, "steer": true});
-    if let Err(err) = session.record(&message) {
-        return error(StatusCode::INTERNAL_SERVER_ERROR, err);
-    }
-    let node = session.log().len().saturating_sub(1);
-    state.events.push(&id, Event::Steer { text: input, node });
+    // 和 DSH 的 steer 一样只入队：轮次在下一个步骤边界统一落库。若在这里直接
+    // 写日志，这一行会落进 `tool_calls` 和它的 tool_result 中间，provider 会以
+    // 「each tool_use must have a single result」拒掉整条历史。
+    state.steer(&id).lock().unwrap_or_else(|poison| poison.into_inner()).push(input.clone());
+    // 这里不发 Steer 事件：这一行还没进日志，报不出 node；界面上由客户端在
+    // POST 成功后自己插入气泡，重开会话时再按日志里的真实位置重建。
     (StatusCode::ACCEPTED, Json(json!({"ok": true, "steer": true}))).into_response()
 }
 
@@ -1244,6 +1255,8 @@ pub(crate) async fn start_turn(
         path: session.path.clone(),
     };
 
+    let steer_queue = state.steer(&session_id);
+
     // 立即返回，turn 在后台跑，结果只走 SSE。
     tokio::spawn(async move {
         let sink_events = events.clone();
@@ -1260,6 +1273,7 @@ pub(crate) async fn start_turn(
             Some(sink),
             gate,
             Some(cancel.clone()),
+            Some(steer_queue),
         )
         .await;
         if let Err(err) = result {
@@ -2392,6 +2406,7 @@ mod tests {
             events: EventLog::new(),
             approvals: Approvals::default(),
             busy: BusySessions::default(),
+            steers: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 

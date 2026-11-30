@@ -133,7 +133,7 @@ async fn run(
     provider.verbose = !quiet;
     let task = task.join(" ");
     let gate = if cfg.auto_yes { approval::auto() } else { approval::console() };
-    let result = agent::run(&cfg, &provider, &session, &task, &[], None, gate, None).await;
+    let result = agent::run(&cfg, &provider, &session, &task, &[], None, gate, None, None).await;
     if quiet {
         println!("{}", session.id);
     }
