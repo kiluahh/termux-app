@@ -13,6 +13,10 @@ import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.PrintWriter;
 import java.util.List;
 
 /**
@@ -50,11 +54,15 @@ public class SessionAPI {
             return;
         }
         if ("input".equals(action)) {
-            final String result = input(
-                intent.getIntExtra("index", -1),
-                intent.getStringExtra("text"),
-                intent.getStringArrayExtra("keys"));
-            ResultReturner.returnData(apiReceiver, intent, out -> out.print(result));
+            final int index = intent.getIntExtra("index", -1);
+            final Target target = resolve(index);
+            // 文本走 stdin：广播 extra 会被命令行重新切分，空格和换行都不保真。
+            ResultReturner.returnData(apiReceiver, intent, new ResultReturner.WithInput() {
+                @Override
+                public void writeResult(PrintWriter out) throws Exception {
+                    out.print(input(target, index, in));
+                }
+            });
             return;
         }
 
@@ -92,30 +100,62 @@ public class SessionAPI {
         return text == null ? "" : text;
     }
 
-    /** 往第 {@code index} 个会话里写文本和按键。 */
-    private static String input(int index, String text, String[] keys) {
-        List<TermuxSession> sessions = sessions();
-        if (sessions == null) return "ERROR: terminal sessions are not available";
-        if (index < 1 || index > sessions.size()) {
-            return "ERROR: no terminal session [" + index + "] (there are " + sessions.size() + ")";
+    /** 一个会话和它的屏幕；解析失败时 {@link #problem} 是给模型看的错误。 */
+    private static final class Target {
+        final TerminalSession session;
+        final TerminalEmulator emulator;
+        final String problem;
+
+        Target(TerminalSession session, TerminalEmulator emulator, String problem) {
+            this.session = session;
+            this.emulator = emulator;
+            this.problem = problem;
         }
+    }
 
+    /** 在 UI 线程上解析序号到会话；列表和终端都只在主线程安全读。 */
+    private static Target resolve(int index) {
+        List<TermuxSession> sessions = sessions();
+        if (sessions == null) return new Target(null, null, "ERROR: terminal sessions are not available");
+        if (index < 1 || index > sessions.size()) {
+            return new Target(null, null,
+                "ERROR: no terminal session [" + index + "] (there are " + sessions.size() + ")");
+        }
         TerminalSession session = terminalSession(sessions.get(index - 1));
-        if (session == null) return "ERROR: terminal session [" + index + "] is not running";
+        if (session == null) {
+            return new Target(null, null, "ERROR: terminal session [" + index + "] is not running");
+        }
         TerminalEmulator emulator = session.getEmulator();
-        if (emulator == null) return "ERROR: terminal session [" + index + "] has no emulator";
+        if (emulator == null) {
+            return new Target(null, null, "ERROR: terminal session [" + index + "] has no emulator");
+        }
+        return new Target(session, emulator, null);
+    }
 
+    /** 读 stdin 上的有序步骤，翻译后一次写进 pty。 */
+    private static String input(Target target, int index, InputStream in) throws IOException {
+        if (target.problem != null) return target.problem;
+
+        byte[] body = readAll(in);
         String encoded;
         try {
-            encoded = TerminalInput.encode(text, keys,
-                emulator.isCursorKeysApplicationMode(), emulator.isKeypadApplicationMode());
+            encoded = TerminalSteps.encode(body,
+                target.emulator.isCursorKeysApplicationMode(), target.emulator.isKeypadApplicationMode());
         } catch (IllegalArgumentException error) {
             return "ERROR: " + error.getMessage();
         }
-        if (encoded.isEmpty()) return "ERROR: nothing to send; pass `text` or `keys`";
+        if (encoded.isEmpty()) return "ERROR: nothing to send";
 
-        session.write(encoded);
+        target.session.write(encoded);
         return "sent " + encoded.length() + " characters to terminal [" + index + "]";
+    }
+
+    private static byte[] readAll(InputStream in) throws IOException {
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        byte[] chunk = new byte[8192];
+        int read;
+        while ((read = in.read(chunk)) > 0) buffer.write(chunk, 0, read);
+        return buffer.toByteArray();
     }
 
     /** 编码一条会话行；名字/标题里自带的制表符和换行会破坏逐行解析，压平成空格。 */

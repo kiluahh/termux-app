@@ -31,18 +31,29 @@ Apache-2.0，只做设计参考、不复制代码）。
 
 `termux_sessions` 列出抽屉里的终端会话（序号 / 名字 / 标题），序号就是界面上的 `[N]`；
 标题优先取程序设置的 OSC 标题，没有就显示当前目录（`~` 开头），普通 shell 不会只剩空标题；
-`termux_terminal` 按序号读该会话最近 `lines` 条逻辑行（默认 10，上限 1000）：从最新一条
+`termux_terminal` 按序号读该会话最近 `lines` 条逻辑行（默认 10，上限 1000），用 `☜` 标出光标位置：从最新一条
 往上数，屏幕宽度造成的折行算一条且不会被从中间切开，输出仍按屏幕顺序（旧 → 新）。
 内核进程看不到 App 的 `TerminalSession`，所以这两个工具借 App 内置的 Termux:API 通道转一圈：
 `$PREFIX/libexec/termux-api Session …` → 广播 → App 进程里的 `SessionAPI`，由它在 UI 线程
 取快照（`TerminalBuffer.getTranscriptTextTail`，拼接规则同导出的「折行接回去」）。
 列标题只读、不审批；**读正文每次都要审批**。
 
-`termux_input` 往会话里注入内容：`text` 原样写、`keys` 按顺序按键，两者可同时给（先文本后按键）。
+`termux_input` 往会话里注入内容，参数是**有序的 `steps` 数组**：每一步要么 `{"text": "…"}`
+（原样写，空格/换行都保真），要么 `{"keys": ["…"]}`（按顺序按），步骤从上到下执行：
+
+```json
+{"index": 1, "steps": [{"keys": ["esc"]}, {"text": ":wq"}, {"keys": ["enter"]}]}
+```
+
 按键写法 `ctrl+c` / `alt+shift+up` / `f5` / `esc`，也支持 `tab`、`enter`、`space`、`backspace`、
 `delete`、`insert`、`home`、`end`、`pageup`、`pagedown`、`up/down/left/right`、`f1`..`f12`；
 功能键序列走 Termux 自己的 `KeyHandler`，会跟随终端的「应用光标键/小键盘模式」，和手敲一致。
-**不会自动回车**：要执行命令就自己在 `text` 里写换行，或在 `keys` 里加 `enter`；每次注入都要审批。
+**不会自动回车**：要执行命令就自己在 `text` 里写换行，或在 `steps` 里加 `{"keys":["enter"]}`；
+每次注入都要审批。
+
+文本和按键都通过**子进程 stdin** 送进 App（`T`/`K` + 4 字节大端长度 + UTF-8 负载），
+不再走广播 extra —— `am` 的命令行会把空白重新切分，这正是早期版本里 `text` 被截断的原因。
+`termux_terminal` 的返回用 `☜` 标出光标所在位置。
 
 工具不再自己判断策略，而是接收**当前沙箱模式**，并用两类结果返回：
 

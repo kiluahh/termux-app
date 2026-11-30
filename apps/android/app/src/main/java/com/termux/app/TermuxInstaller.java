@@ -501,7 +501,7 @@ final class TermuxInstaller {
 
     // Marker string in our patched am wrapper to detect when re-patching is needed.
     // Increment version when wrapper logic changes.
-    private static final String AM_PATCH_MARKER = "# Kilux patched am wrapper v2";
+    private static final String AM_PATCH_MARKER = "# Kilux patched am wrapper v3";
 
     /**
      * Patches the $PREFIX/bin/am wrapper to fix termux-api broadcast hanging on Android 14+.
@@ -517,7 +517,7 @@ final class TermuxInstaller {
      * (current user) is used instead, which is the correct behavior.
      */
 
-    private static void patchAmWrapper() {
+    static void patchAmWrapper() {
         try {
             File amWrapper = new File(TERMUX_PREFIX_DIR_PATH + "/bin/am");
             File amOrig = new File(TERMUX_PREFIX_DIR_PATH + "/bin/am.orig");
@@ -550,9 +550,11 @@ final class TermuxInstaller {
                 realAmPath = TERMUX_PREFIX_DIR_PATH + "/bin/am.orig";
             }
 
-            // Write wrapper: fixes package name for integrated termux-api
+            // Write wrapper: fixes package name for integrated termux-api.
+            // 参数用数组逐个保存：拼成字符串再展开会按空白重新切分，把带空格的
+            // extra（比如 termux_input 的文本）拆碎。
             String script =
-                "#!/data/data/com.termux/files/usr/bin/sh\n" +
+                "#!/data/data/com.termux/files/usr/bin/bash\n" +
                 "# " + AM_PATCH_MARKER.substring(2) + "\n" +
                 "# Fixes termux-api: com.termux.api was a separate APK,\n" +
                 "# now integrated into com.termux main app.\n" +
@@ -563,7 +565,7 @@ final class TermuxInstaller {
                 "IS_BROADCAST=0\n" +
                 "[ \"$CMD\" = \"broadcast\" ] && IS_BROADCAST=1\n" +
                 "\n" +
-                "FILTERED=\"\"\n" +
+                "ARGS=()\n" +
                 "SKIP=0\n" +
                 "for ARG in \"$@\"; do\n" +
                 "    if [ \"$SKIP\" = \"1\" ]; then\n" +
@@ -579,10 +581,10 @@ final class TermuxInstaller {
                 "            ARG=\"com.termux/com.termux.api.${ARG#com.termux.api/.}\"\n" +
                 "            ;;\n" +
                 "    esac\n" +
-                "    FILTERED=\"$FILTERED $ARG\"\n" +
+                "    ARGS+=(\"$ARG\")\n" +
                 "done\n" +
                 "\n" +
-                "exec \"$REAL_AM\" \"$CMD\" $FILTERED\n";
+                "exec \"$REAL_AM\" \"$CMD\" \"${ARGS[@]}\"\n";
 
             try (FileOutputStream out = new FileOutputStream(amWrapper)) {
                 out.write(script.getBytes());

@@ -19,6 +19,10 @@ pub const MAX_LINES: u64 = 1000;
 
 /// 询问 App 的超时；`am broadcast` 本身就要一两秒。
 const QUERY_TIMEOUT: Duration = Duration::from_secs(30);
+/// 注入的等待上限：失败要早报，不能挂 30 秒。
+const INPUT_TIMEOUT: Duration = Duration::from_secs(10);
+/// 一次注入最多的步骤数。
+const MAX_STEPS: usize = 64;
 
 pub fn sessions_schema() -> Value {
     super::schema(
@@ -32,7 +36,7 @@ pub fn sessions_schema() -> Value {
 pub fn terminal_schema() -> Value {
     super::schema(
         "termux_terminal",
-        "Read the tail of one Termux terminal session by index (default 10 lines, at most 1000). Lines that the screen width wrapped count as one line; the newest lines are selected first but printed in screen order (oldest to newest). Reading asks the user for approval each time.",
+        "Read the tail of one Termux terminal session by index (default 10 lines, at most 1000); the cursor position is marked with ☜. Lines that the screen width wrapped count as one line; the newest lines are selected first but printed in screen order (oldest to newest). Reading asks the user for approval each time.",
         json!({
             "index": {
                 "type": "integer",
@@ -50,27 +54,109 @@ pub fn terminal_schema() -> Value {
 pub fn input_schema() -> Value {
     super::schema(
         "termux_input",
-        "Type into a Termux terminal session by index: write `text` exactly as given, press `keys`, or both (text first). No Enter is added automatically — put a newline in `text` or add \"enter\" to `keys` to run a command. Key syntax: `ctrl+c`, `alt+shift+up`, `f5`, `esc`; also `tab`, `enter`, `space`, `backspace`, `delete`, `insert`, `home`, `end`, `pageup`, `pagedown`, `up`/`down`/`left`/`right`, `f1`..`f12`. Every injection asks the user for approval.",
+        "Type into a Termux terminal session by index as an ordered list of steps. Each step has exactly one of `text` (written verbatim, spaces and newlines preserved) or `keys` (pressed in order); steps run top to bottom, so [{\"keys\":[\"esc\"]},{\"text\":\":wq\"},{\"keys\":[\"enter\"]}] exits insert mode, types `:wq`, then presses Enter. No Enter is added automatically. Key syntax: `ctrl+c`, `alt+shift+up`, `f5`, `esc`; also `tab`, `enter`, `space`, `backspace`, `delete`, `insert`, `home`, `end`, `pageup`, `pagedown`, `up`/`down`/`left`/`right`, `f1`..`f12`. Every injection asks the user for approval.",
         json!({
             "index": {
                 "type": "integer",
                 "description": "Session index from `termux_sessions` (1-based, same as the drawer's [N])."
             },
-            "text": {
-                "type": "string",
-                "description": "Characters to write exactly as given (a trailing newline runs the command)."
-            },
-            "keys": {
+            "steps": {
                 "type": "array",
-                "items": {"type": "string"},
-                "description": "Key combinations pressed in order after `text`, e.g. [\"ctrl+c\"] or [\"up\", \"enter\"]."
+                "description": "Ordered steps; each is {\"text\": \"...\"} or {\"keys\": [\"...\"]}.",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "text": {"type": "string", "description": "Characters written exactly as given."},
+                        "keys": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": "Key combinations pressed in order."
+                        }
+                    }
+                }
             }
         }),
-        &["index"],
+        &["index", "steps"],
     )
 }
 
-/// 往第 `index` 个会话里写文本和按键。
+/// 注入的一步：一段原样文本，或者一串按顺序按下的键。
+#[derive(Debug, PartialEq)]
+pub(crate) enum Step {
+    Text(String),
+    Keys(Vec<String>),
+}
+
+/// 解析并校验 `steps`；顺序就是数组顺序。
+fn read_steps(args: &Value) -> Result<Vec<Step>> {
+    let Some(list) = args.get("steps").and_then(Value::as_array) else {
+        bail!("`steps` must be an array of {{\"text\": …}} / {{\"keys\": […]}}");
+    };
+    if list.is_empty() {
+        bail!("`steps` cannot be empty");
+    }
+    if list.len() > MAX_STEPS {
+        bail!("`steps` holds at most {MAX_STEPS} steps");
+    }
+
+    let mut steps = Vec::with_capacity(list.len());
+    for (position, item) in list.iter().enumerate() {
+        let number = position + 1;
+        match (item.get("text"), item.get("keys")) {
+            (Some(text), None) => {
+                let text = text
+                    .as_str()
+                    .ok_or_else(|| anyhow::anyhow!("step {number}: `text` must be a string"))?;
+                if text.is_empty() {
+                    bail!("step {number}: `text` cannot be empty");
+                }
+                steps.push(Step::Text(text.to_string()));
+            }
+            (None, Some(keys)) => {
+                let list = keys
+                    .as_array()
+                    .ok_or_else(|| anyhow::anyhow!("step {number}: `keys` must be an array"))?;
+                if list.is_empty() {
+                    bail!("step {number}: `keys` cannot be empty");
+                }
+                let mut specs = Vec::with_capacity(list.len());
+                for spec in list {
+                    let spec = spec
+                        .as_str()
+                        .ok_or_else(|| anyhow::anyhow!("step {number}: every key must be a string"))?;
+                    if spec.trim().is_empty() {
+                        bail!("step {number}: empty key");
+                    }
+                    if spec.contains(',') {
+                        bail!("step {number}: key `{spec}` cannot contain a comma");
+                    }
+                    specs.push(spec.to_string());
+                }
+                steps.push(Step::Keys(specs));
+            }
+            _ => bail!("step {number} must have exactly one of `text` or `keys`"),
+        }
+    }
+    Ok(steps)
+}
+
+/// 编码成 stdin 上的二进制分段：类型字节 + 4 字节大端长度 + UTF-8 负载。
+fn encode_steps(steps: &[Step]) -> Vec<u8> {
+    let mut body = Vec::new();
+    for step in steps {
+        let (kind, payload) = match step {
+            Step::Text(text) => (b'T', text.clone()),
+            Step::Keys(keys) => (b'K', keys.join(",")),
+        };
+        let bytes = payload.as_bytes();
+        body.push(kind);
+        body.extend_from_slice(&(bytes.len() as u32).to_be_bytes());
+        body.extend_from_slice(bytes);
+    }
+    body
+}
+
+/// 往第 `index` 个会话里按顺序写文本和按键。
 ///
 /// `escaped` 标记审批通过后的重试：每次注入都要先批准。
 pub async fn input(cfg: &Config, args: &Value, escaped: bool) -> Result<String> {
@@ -79,53 +165,43 @@ pub async fn input(cfg: &Config, args: &Value, escaped: bool) -> Result<String> 
         .and_then(Value::as_u64)
         .filter(|index| *index >= 1)
         .ok_or_else(|| anyhow::anyhow!("missing or invalid `index` (1-based session number)"))?;
-    let text = args.get("text").and_then(Value::as_str).unwrap_or_default();
-    let keys: Vec<&str> = args
-        .get("keys")
-        .and_then(Value::as_array)
-        .map(|list| list.iter().filter_map(Value::as_str).collect())
-        .unwrap_or_default();
-
-    if text.is_empty() && keys.is_empty() {
-        bail!("give `text` or `keys` to type into the terminal");
-    }
-    if text.contains('\0') {
-        bail!("`text` cannot contain NUL");
-    }
+    let steps = read_steps(args)?;
 
     if !escaped {
         return Err(Escalation::new(format!(
-            "type {} into terminal [{index}]; approve to send it",
-            preview(text, &keys)
+            "type into terminal [{index}]: {}; approve to send it",
+            preview(&steps)
         )));
     }
 
-    let raw = call(cfg, &input_arguments(index, text, &keys)).await?;
+    let raw = call_with_stdin(cfg, &input_arguments(index), &encode_steps(&steps), INPUT_TIMEOUT).await?;
     if raw.is_empty() {
         return Ok(format!("sent input to terminal [{index}]"));
     }
     Ok(raw)
 }
 
-/// 列表用的标题：text 压成一行、截断，按键原样列出。
-fn preview(text: &str, keys: &[&str]) -> String {
-    let mut parts = Vec::new();
-    if !text.is_empty() {
-        let visible: String = text
-            .chars()
-            .flat_map(|character| match character {
-                '\n' => "⏎".chars().collect::<Vec<_>>(),
-                '\r' => "␍".chars().collect(),
-                '\t' => "⇥".chars().collect(),
-                other => vec![other],
-            })
-            .collect();
-        parts.push(format!("`{}`", truncate_chars(&visible, 60)));
-    }
-    if !keys.is_empty() {
-        parts.push(keys.join(", "));
-    }
-    parts.join(" + ")
+/// 审批卡上的摘要：按执行顺序列出文本和按键。
+fn preview(steps: &[Step]) -> String {
+    let rendered: Vec<String> = steps
+        .iter()
+        .map(|step| match step {
+            Step::Text(text) => format!("`{}`", truncate_chars(&visible_text(text), 40)),
+            Step::Keys(keys) => keys.join(" "),
+        })
+        .collect();
+    truncate_chars(&rendered.join(" → "), 120)
+}
+
+fn visible_text(text: &str) -> String {
+    text.chars()
+        .flat_map(|character| match character {
+            '\n' => "⏎".chars().collect::<Vec<_>>(),
+            '\r' => "␍".chars().collect(),
+            '\t' => "⇥".chars().collect(),
+            other => vec![other],
+        })
+        .collect()
 }
 
 fn truncate_chars(text: &str, max: usize) -> String {
@@ -175,25 +251,14 @@ fn list_arguments() -> Vec<String> {
         .collect()
 }
 
-fn input_arguments(index: u64, text: &str, keys: &[&str]) -> Vec<String> {
-    let mut argv: Vec<String> = [
+fn input_arguments(index: u64) -> Vec<String> {
+    [
         "Session", "--es", "action", "input", "--ei", "index",
     ]
     .iter()
     .map(|argument| argument.to_string())
-    .collect();
-    argv.push(index.to_string());
-    if !text.is_empty() {
-        argv.push("--es".to_string());
-        argv.push("text".to_string());
-        argv.push(text.to_string());
-    }
-    if !keys.is_empty() {
-        argv.push("--esa".to_string());
-        argv.push("keys".to_string());
-        argv.push(keys.join(","));
-    }
-    argv
+    .chain(std::iter::once(index.to_string()))
+    .collect()
 }
 
 fn content_arguments(index: u64, lines: u64) -> Vec<String> {
@@ -251,6 +316,16 @@ fn render_sessions(raw: &str) -> String {
 
 /// 调一次 App 侧的 `Session` 接口，拿回它写在标准输出上的文本。
 async fn call(cfg: &Config, argv: &[String]) -> Result<String> {
+    call_with_stdin(cfg, argv, &[], QUERY_TIMEOUT).await
+}
+
+/// 调 `Session`，把 `body` 写到子进程 stdin（文本走 stdin 才不会被命令行切分）。
+async fn call_with_stdin(
+    cfg: &Config,
+    argv: &[String],
+    body: &[u8],
+    timeout: Duration,
+) -> Result<String> {
     let binary = api_binary();
     if !binary.is_file() {
         bail!(
@@ -259,17 +334,36 @@ async fn call(cfg: &Config, argv: &[String]) -> Result<String> {
         );
     }
 
-    let child = tokio::process::Command::new(&binary)
+    let mut command = tokio::process::Command::new(&binary);
+    command
         .args(argv)
         .current_dir(&cfg.workspace)
-        .stdin(std::process::Stdio::null())
-        .output();
-    let output = match tokio::time::timeout(QUERY_TIMEOUT, child).await {
-        Err(_) => bail!(
-            "session query timed out after {}s",
-            QUERY_TIMEOUT.as_secs()
-        ),
-        Ok(Err(err)) => bail!("spawn {}: {err}", binary.display()),
+        .stdin(if body.is_empty() {
+            std::process::Stdio::null()
+        } else {
+            std::process::Stdio::piped()
+        })
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    let mut child = command
+        .spawn()
+        .map_err(|err| anyhow::anyhow!("spawn {}: {err}", binary.display()))?;
+    let mut stdin = child.stdin.take();
+
+    let output = tokio::time::timeout(timeout, async move {
+        if let Some(mut pipe) = stdin.take() {
+            use tokio::io::AsyncWriteExt;
+            // 写失败也要拿到子进程的 stderr，交给下面的错误分支统一处理。
+            let _ = pipe.write_all(body).await;
+            let _ = pipe.shutdown().await;
+        }
+        child.wait_with_output().await
+    })
+    .await;
+
+    let output = match output {
+        Err(_) => bail!("session query timed out after {}s", timeout.as_secs()),
+        Ok(Err(err)) => bail!("wait for {}: {err}", binary.display()),
         Ok(Ok(output)) => output,
     };
 
@@ -379,37 +473,84 @@ mod tests {
     }
 
     #[test]
-    fn input_schema_requires_index_and_names_text_and_keys() {
+    fn input_schema_takes_an_ordered_steps_array() {
         let schema = input_schema();
         assert_eq!(schema["function"]["name"], "termux_input");
-        assert_eq!(schema["function"]["parameters"]["properties"]["index"]["type"], "integer");
-        assert_eq!(schema["function"]["parameters"]["properties"]["text"]["type"], "string");
-        assert_eq!(schema["function"]["parameters"]["properties"]["keys"]["type"], "array");
-        assert_eq!(schema["function"]["parameters"]["required"], json!(["index"]));
+        assert_eq!(schema["function"]["parameters"]["properties"]["steps"]["type"], "array");
+        assert_eq!(schema["function"]["parameters"]["required"], json!(["index", "steps"]));
         let description = schema["function"]["description"].as_str().unwrap();
+        assert!(description.contains("ordered"), "description should say steps are ordered: {description}");
         assert!(description.contains("ctrl+c"), "description should show the key syntax: {description}");
         assert!(description.contains("No Enter"), "description should say Enter is not automatic: {description}");
     }
 
     #[test]
-    fn input_arguments_include_text_and_keys_only_when_given() {
+    fn steps_keep_their_order_and_shape() {
+        let args = json!({"index": 1, "steps": [
+            {"keys": ["esc"]},
+            {"text": ":wq"},
+            {"keys": ["enter"]}
+        ]});
         assert_eq!(
-            input_arguments(2, "ls -la", &["ctrl+c", "enter"]),
+            read_steps(&args).unwrap(),
             vec![
-                "Session", "--es", "action", "input", "--ei", "index", "2",
-                "--es", "text", "ls -la", "--esa", "keys", "ctrl+c,enter"
+                Step::Keys(vec!["esc".to_string()]),
+                Step::Text(":wq".to_string()),
+                Step::Keys(vec!["enter".to_string()]),
             ]
-        );
-        assert_eq!(
-            input_arguments(1, "", &["esc"]),
-            vec!["Session", "--es", "action", "input", "--ei", "index", "1", "--esa", "keys", "esc"]
         );
     }
 
     #[test]
-    fn typing_escalates_with_a_readable_preview() {
+    fn a_step_with_both_text_and_keys_is_rejected() {
+        let args = json!({"index": 1, "steps": [{"text": "a", "keys": ["enter"]}]});
+        let error = read_steps(&args).unwrap_err();
+        assert!(error.to_string().contains("exactly one"), "{error}");
+    }
+
+    #[test]
+    fn empty_steps_and_empty_values_are_rejected() {
+        assert!(read_steps(&json!({"index": 1, "steps": []})).is_err());
+        assert!(read_steps(&json!({"index": 1})).is_err());
+        assert!(read_steps(&json!({"index": 1, "steps": [{"text": ""}]})).is_err());
+        assert!(read_steps(&json!({"index": 1, "steps": [{"keys": []}]})).is_err());
+    }
+
+    #[test]
+    fn encode_steps_uses_length_prefixed_segments() {
+        let steps = vec![
+            Step::Text("a b".to_string()),
+            Step::Keys(vec!["ctrl+c".to_string()]),
+        ];
+        let body = encode_steps(&steps);
+        assert_eq!(
+            body,
+            vec![
+                b'T', 0, 0, 0, 3, b'a', b' ', b'b',
+                b'K', 0, 0, 0, 6, b'c', b't', b'r', b'l', b'+', b'c',
+            ]
+        );
+        // 文本里的换行不会打断分段。
+        let newline = encode_steps(&[Step::Text("a\nb\n".to_string())]);
+        assert_eq!(newline, vec![b'T', 0, 0, 0, 4, b'a', b'\n', b'b', b'\n']);
+    }
+
+    #[test]
+    fn input_arguments_only_carry_the_action_and_index() {
+        assert_eq!(
+            input_arguments(3),
+            vec!["Session", "--es", "action", "input", "--ei", "index", "3"]
+        );
+    }
+
+    #[test]
+    fn typing_escalates_with_an_ordered_preview() {
         let cfg = Config::for_tests();
-        let args = json!({"index": 1, "text": "ls -la\n", "keys": ["ctrl+c"]});
+        let args = json!({"index": 1, "steps": [
+            {"keys": ["esc"]},
+            {"text": ":wq"},
+            {"keys": ["enter"]}
+        ]});
         let error = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -417,14 +558,13 @@ mod tests {
             .block_on(input(&cfg, &args, false))
             .unwrap_err();
         let escalation = error.downcast::<Escalation>().expect("escalation");
-        assert!(escalation.reason.contains("`ls -la⏎`"), "{}", escalation.reason);
-        assert!(escalation.reason.contains("ctrl+c"), "{}", escalation.reason);
+        assert!(escalation.reason.contains("esc → `:wq` → enter"), "{}", escalation.reason);
         assert!(escalation.reason.contains("terminal [1]"), "{}", escalation.reason);
         assert!(escalation.reason.contains("approve"), "{}", escalation.reason);
     }
 
     #[test]
-    fn typing_without_text_or_keys_is_refused_before_asking() {
+    fn typing_without_steps_is_refused_before_asking() {
         let cfg = Config::for_tests();
         let error = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -432,19 +572,7 @@ mod tests {
             .unwrap()
             .block_on(input(&cfg, &json!({"index": 1}), false))
             .unwrap_err();
-        assert!(error.to_string().contains("`text` or `keys`"), "{error}");
-    }
-
-    #[test]
-    fn typing_rejects_text_with_a_nul_byte() {
-        let cfg = Config::for_tests();
-        let error = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .unwrap()
-            .block_on(input(&cfg, &json!({"index": 1, "text": "a\u{0}b"}), false))
-            .unwrap_err();
-        assert!(error.to_string().contains("NUL"), "{error}");
+        assert!(error.to_string().contains("steps"), "{error}");
     }
 
     #[test]

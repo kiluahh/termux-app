@@ -70,10 +70,25 @@ public final class TerminalBuffer {
      * 要把它的上半截带上）。所以 {@code maxLines} 是「条数」，返回的物理行可能更多。
      */
     public String getTranscriptTextTail(int maxLines) {
+        return tailText(maxLines, -1, -1);
+    }
+
+    /**
+     * 和 {@link #getTranscriptTextTail(int)} 一样，但在光标所在位置插一个 {@code ☜}，
+     * 让读屏的人知道光标停在哪儿。光标不在尾部范围里（被截掉或在尾部下方）时不标。
+     */
+    public String getTranscriptTextTail(int maxLines, int cursorRow, int cursorCol) {
+        return tailText(maxLines, cursorRow, cursorCol);
+    }
+
+    private String tailText(int maxLines, int cursorRow, int cursorCol) {
         if (maxLines < 1) maxLines = 1;
         final int top = -mActiveTranscriptRows;
         int last = mScreenRows - 1;
         while (last >= top && isRowBlank(last)) last--;
+        final boolean markCursor = cursorRow >= 0 && cursorRow < mScreenRows;
+        // 光标停在空白行时（比如 clear 之后），把尾部延伸到那一行，否则标记会被丢掉。
+        if (markCursor && cursorRow > last) last = cursorRow;
         if (last < top) return "";
 
         int start = last;
@@ -84,7 +99,28 @@ public final class TerminalBuffer {
             counted++;
             while (start > top && isWrappedInto(start)) start--;
         }
-        return getSelectedText(0, start, mColumns, last, true, false).trim();
+
+        StringBuilder text = new StringBuilder();
+        for (int row = start; row <= last; row++) {
+            String line = getSelectedText(0, row, mColumns, row, true, false);
+            if (markCursor && row == cursorRow) line = insertCursorMarker(line, row, cursorCol);
+            text.append(line);
+            if (row < last && !getLineWrap(row)) text.append('\n');
+        }
+        return text.toString().trim();
+    }
+
+    /** 在 {@code row} 这一行里、显示列 {@code cursorCol} 处插入光标标记。 */
+    private String insertCursorMarker(String line, int row, int cursorCol) {
+        TerminalRow lineObject = mLines[externalToInternalRow(row)];
+        int offset = (lineObject == null) ? cursorCol : lineObject.findStartOfColumn(cursorCol);
+        if (offset >= line.length()) {
+            // 光标停在行尾空白处：补上空格，让标记落在光标实际所在的列。
+            StringBuilder padded = new StringBuilder(line);
+            for (int column = line.length(); column < cursorCol; column++) padded.append(' ');
+            return padded.append('\u261C').toString();
+        }
+        return line.substring(0, offset) + '\u261C' + line.substring(offset);
     }
 
     /** 这一行是不是上一行折下来的续行（上一行写了宽度上限并标记了折行）。 */

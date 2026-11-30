@@ -34,9 +34,13 @@ public class SocketListener {
 
     private static final String LOG_TAG = "SocketListener";
 
-    public static void createSocketListener(Application app) {
-        if (listener == null) {
+    public static synchronized void createSocketListener(Application app) {
+        if (listener != null && listener.isAlive()) return;
+        {
             listener = new Thread(() -> {
+                // 监听线程死掉会让所有客户端回退到 am broadcast，那条路径对空白不友好，
+                // 所以异常后在这里重建，而不是永久放弃。
+                while (true) {
                 try (LocalServerSocket listen = new LocalServerSocket(LISTEN_ADDRESS)) {
                     while (true) {
                         try (LocalSocket con = listen.accept();
@@ -254,7 +258,14 @@ public class SocketListener {
                 catch (Exception e) {
                     Logger.logStackTraceWithMessage(LOG_TAG, "Error listening for connections", e);
                 }
-            });
+                    try {
+                        Thread.sleep(1000);
+                    } catch (InterruptedException interrupted) {
+                        return;
+                    }
+                }
+            }, "termux-api-socket");
+            listener.setDaemon(true);
             listener.start();
         }
     }

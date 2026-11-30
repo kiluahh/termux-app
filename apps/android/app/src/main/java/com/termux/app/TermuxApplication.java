@@ -73,6 +73,8 @@ public class TermuxApplication extends Application {
 
         if (isTermuxFilesDirectoryAccessible) {
             TermuxShellEnvironment.writeEnvironmentToFile(this);
+            // 老安装里的 am wrapper 可能还是按空白拆参数的 v2；启动时在后台检查升级。
+            new Thread(TermuxInstaller::patchAmWrapper, "kilux-am-wrapper").start();
         }
 
         // Initialize integrated Termux:API

@@ -109,7 +109,8 @@ public class ShellUtils {
         TerminalBuffer terminalBuffer = terminalEmulator.getScreen();
         if (terminalBuffer == null) return null;
 
-        return terminalBuffer.getTranscriptTextTail(maxLines);
+        return terminalBuffer.getTranscriptTextTail(maxLines,
+            terminalEmulator.getCursorRow(), terminalEmulator.getCursorCol());
     }
 
 }
