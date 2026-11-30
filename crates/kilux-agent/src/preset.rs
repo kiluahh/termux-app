@@ -112,6 +112,7 @@ fn plugin_name(id: &str) -> &'static str {
         "tool-web" => "@deepseek-ai/dsh-tool-web",
         "tool-subagent" => "@deepseek-ai/dsh-tool-subagent",
         "tool-termux-api" => "@kilux/dsh-tool-termux-api",
+        "tool-termux-terminal" => "@kilux/dsh-tool-termux-terminal",
         "tool-skill" => "@deepseek-ai/dsh-tool-skill",
         "tool-schedule" => "@deepseek-ai/dsh-tool-schedule",
         "skill-filesystem" => "@deepseek-ai/dsh-skill-filesystem",

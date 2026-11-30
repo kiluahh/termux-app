@@ -83,7 +83,13 @@ pub static CAPABILITIES: &[Capability] = &[
         id: "tool-termux-api",
         group: SESSION,
         title: "Termux API 工具",
-        description: "调用手机能力：剪贴板、通知、传感器、相机等 Termux:API 接口，以及查看终端会话列表和屏幕内容。",
+        description: "调用手机能力：剪贴板、通知、传感器、相机等 Termux:API 接口。",
+    },
+    Capability {
+        id: "tool-termux-terminal",
+        group: SESSION,
+        title: "终端观察工具",
+        description: "termux_sessions / termux_terminal：列出抽屉里的终端会话（序号、名字、标题），按序号读该会话最近若干行内容；读正文每次都要审批。",
     },
     Capability {
         id: "tool-skill",
@@ -152,7 +158,8 @@ pub fn tool_capability(tool: &str) -> Option<&'static str> {
         "web_fetch" => Some("tool-web"),
         "web_search" => Some("tool-web"),
         "subagent" => Some("tool-subagent"),
-        "termux_api" | "termux_sessions" | "termux_terminal" => Some("tool-termux-api"),
+        "termux_api" => Some("tool-termux-api"),
+        "termux_sessions" | "termux_terminal" => Some("tool-termux-terminal"),
         "skill" => Some("tool-skill"),
         "schedule_create" | "schedule_list" | "schedule_delete" => Some("tool-schedule"),
         _ => None,
@@ -218,6 +225,7 @@ mod tests {
                 "tool-web",
                 "tool-subagent",
                 "tool-termux-api",
+                "tool-termux-terminal",
                 "tool-skill",
                 "tool-schedule",
                 "skill-filesystem",
@@ -226,7 +234,7 @@ mod tests {
             ]
         );
         // 会话能力连续排在前面，全局能力排在后面：界面按分组渲染，顺序不能交错。
-        assert_eq!(session_ids().len(), 12);
+        assert_eq!(session_ids().len(), 13);
         assert!(!is_session("context-compaction"));
         assert!(!is_session("usage-tracking"));
         assert_eq!(
@@ -249,8 +257,8 @@ mod tests {
         assert_eq!(tool_capability("web_fetch"), Some("tool-web"));
         assert_eq!(tool_capability("web_search"), Some("tool-web"));
         assert_eq!(tool_capability("termux_api"), Some("tool-termux-api"));
-        assert_eq!(tool_capability("termux_sessions"), Some("tool-termux-api"));
-        assert_eq!(tool_capability("termux_terminal"), Some("tool-termux-api"));
+        assert_eq!(tool_capability("termux_sessions"), Some("tool-termux-terminal"));
+        assert_eq!(tool_capability("termux_terminal"), Some("tool-termux-terminal"));
         assert_eq!(tool_capability("skill"), Some("tool-skill"));
         assert_eq!(tool_capability("schedule_create"), Some("tool-schedule"));
         assert_eq!(tool_capability("schedule_list"), Some("tool-schedule"));
@@ -278,6 +286,9 @@ mod tests {
         assert!(web.get("enabled").is_none());
         assert_eq!(web["mountedBy"], json!(["standard", "chat", "cordis"]));
         assert_eq!(find("tool-bash")["mountedBy"], json!(["standard", "cordis"]));
+        let terminal = find("tool-termux-terminal");
+        assert_eq!(terminal["group"], "session");
+        assert_eq!(terminal["mountedBy"], json!(["standard", "cordis"]));
         // 全局能力不参与预设：mountedBy 为空数组。
         let compaction = find("context-compaction");
         assert_eq!(compaction["group"], "global");

@@ -50,7 +50,7 @@ DSH 的模型是「预设 = 一组插件 + 提示词 + 工具」，所以 Kilux 
 
 | group | 页面分组 | 说明 | 能力 id |
 | --- | --- | --- | --- |
-| `session` | 会话插件（「由 Agent 预设按会话组成」） | 由预设决定挂载，随会话生效 | `agent-instructions`（读工作区 `AGENTS.md`，截断 8KB 注入）、`persona`（注入当前预设的 persona）、`time-context`（每步注入当前 UTC 时间）、`tool-bash`、`tool-fs`（read/write/edit）、`tool-fs-search`（glob/grep）、`tool-web`（web_search / web_fetch）、`tool-subagent`、`tool-termux-api`、`tool-skill`（skill 工具）、`tool-schedule`（schedule_create/list/delete：Agent 直接建定时任务）、`skill-filesystem`（本地/插件技能发现与 `available_skills` 目录） |
+| `session` | 会话插件（「由 Agent 预设按会话组成」） | 由预设决定挂载，随会话生效 | `agent-instructions`（读工作区 `AGENTS.md`，截断 8KB 注入）、`persona`（注入当前预设的 persona）、`time-context`（每步注入当前 UTC 时间）、`tool-bash`、`tool-fs`（read/write/edit）、`tool-fs-search`（glob/grep）、`tool-web`（web_search / web_fetch）、`tool-subagent`、`tool-termux-api`、`tool-termux-terminal`（termux_sessions / termux_terminal：看终端列表与内容）、`tool-skill`（skill 工具）、`tool-schedule`（schedule_create/list/delete：Agent 直接建定时任务）、`skill-filesystem`（本地/插件技能发现与 `available_skills` 目录） |
 | `global` | 全局插件（「系统与所有会话共用」） | 内核级服务，不参与预设组成 | `context-compaction`（自动压缩引擎）、`usage-tracking`（每轮 token/缓存命中统计，底部占比与 `/stats` 用它） |
 
 预设的 `mounts` 只列 `session` 能力；`global` 能力对所有会话生效，不参与预设组成。
