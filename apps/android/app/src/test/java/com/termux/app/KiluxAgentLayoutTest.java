@@ -138,13 +138,12 @@ public class KiluxAgentLayoutTest {
         View root = inflateRoot();
         LinearLayout stack = root.findViewById(R.id.kilux_bottom_stack);
         assertNotNull(stack);
-        assertEquals("running status, approval card and composer are the bottom stack",
-            3, stack.getChildCount());
-        assertEquals("the running status is pinned above them, outside the transcript",
-            R.id.kilux_running_status, stack.getChildAt(0).getId());
-        assertEquals("the running status starts hidden", View.GONE,
+        // 输入卡上方不再有「深度求索中…」运行指示行：底部容器只剩审批卡和输入卡。
+        assertEquals("approval card and composer are the bottom stack",
+            2, stack.getChildCount());
+        assertEquals(R.id.kilux_approval, stack.getChildAt(0).getId());
+        assertEquals("the running row above the composer was removed", View.GONE,
             stack.getChildAt(0).getVisibility());
-        assertEquals(R.id.kilux_approval, stack.getChildAt(1).getId());
 
         View composer = stack.getChildAt(stack.getChildCount() - 1);
         Drawable seat = composer.getBackground();

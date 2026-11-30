@@ -1415,10 +1415,17 @@ async fn mark_read(State(state): State<AppState>, Path(id): Path<String>) -> Res
 async fn get_stats(State(state): State<AppState>, Path(id): Path<String>) -> Response {
     match Session::open(&state.cfg.state_dir(), &id) {
         Ok(session) => {
-            // 上下文占比 = used / window。window 是运行期配置，不在会话日志里，
-            // 所以由服务端补上；客户端恢复历史时也能直接画出占比，不用等新事件。
+            // 上下文占比 = used / window。window 不在会话日志里，由服务端补上，客户端
+            // 恢复历史时也能直接画出占比，不用等新事件。分母必须取这个会话所用模型的
+            // 上下文窗口（start_turn 用的也是它），否则会拿全局默认 131072 去除 1M 窗口
+            // 的模型，占比被放大 8 倍，和 DSH 的 ContextMeter 对不上。
+            let window = state
+                .selected_route_for(Some(&session))
+                .ok()
+                .and_then(|route| route.context_window)
+                .unwrap_or(state.cfg.context_window);
             let mut stats = session.stats();
-            stats["window"] = json!(state.cfg.context_window);
+            stats["window"] = json!(window);
             Json(stats).into_response()
         }
         Err(err) => error(StatusCode::NOT_FOUND, err),
@@ -3453,6 +3460,38 @@ mod tests {
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body["used"], 1234);
         assert_eq!(body["window"], state.cfg.context_window);
+    }
+
+    /// 占比分母必须是这个会话所用模型的窗口，不是全局默认值：1M 窗口的模型按
+    /// 131072 去除会把占比放大约 8 倍（真机上就是「圆环比实际大得多」）。
+    #[tokio::test]
+    async fn stats_endpoint_uses_the_model_window_not_the_global_default() {
+        let mut state = test_state();
+        {
+            let mut registry = state.registry.lock().unwrap();
+            registry.get_mut("test").unwrap().models[0].context_window = Some(1_048_576);
+        }
+        assert_ne!(state.cfg.context_window, 1_048_576);
+        let app = router(state.clone());
+        let session = Session::create(&state.cfg.state_dir(), &state.cfg.workspace).unwrap();
+        session
+            .record(&json!({"role": "user", "content": "hi"}))
+            .unwrap();
+        session.record_usage(8_308, 838_860, 131_072, 0).unwrap();
+
+        let (status, body) = call(
+            app,
+            authed(
+                "GET",
+                &format!("/v1/sessions/{}/stats", session.id),
+                &state.token,
+                None,
+            ),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["window"], 1_048_576);
+        assert!(state.cfg.context_window < 1_048_576);
     }
 
     #[test]

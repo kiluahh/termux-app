@@ -1,7 +1,6 @@
 package com.termux.app.terminal;
 
 import android.annotation.SuppressLint;
-import android.app.AlertDialog;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Typeface;
@@ -27,6 +26,8 @@ import com.termux.shared.theme.ThemeUtils;
 import com.termux.terminal.TerminalSession;
 
 import java.util.List;
+
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 public class TermuxSessionsListViewController extends ArrayAdapter<TermuxSession> implements AdapterView.OnItemClickListener, AdapterView.OnItemLongClickListener {
 
@@ -122,7 +123,9 @@ public class TermuxSessionsListViewController extends ArrayAdapter<TermuxSession
             mActivity.getString(R.string.action_end_session)
         };
 
-        new AlertDialog.Builder(mActivity)
+        // Material 对话框：跟随日/夜切换，按钮色取 materialAlertDialogTheme 的
+        // colorPrimary。框架 AlertDialog 在深色下会用 #212121 画按钮，看不见。
+        new MaterialAlertDialogBuilder(mActivity)
             .setTitle(sessionMenuTitle(session))
             .setItems(items, (dialog, which) -> {
                 switch (TermuxSessionMenuActions.actionAt(which)) {
@@ -144,12 +147,25 @@ public class TermuxSessionsListViewController extends ArrayAdapter<TermuxSession
 
     private void showEndSessionConfirmation(final TerminalSession session,
                                             final TermuxTerminalSessionActivityClient client) {
-        new AlertDialog.Builder(mActivity)
+        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(mActivity)
             .setTitle(R.string.title_end_session)
             .setMessage(mActivity.getString(R.string.msg_confirm_end_session, sessionMenuTitle(session)))
-            .setPositiveButton(R.string.action_end_session, (dialog, which) -> client.endSession(session))
+            .setPositiveButton(R.string.action_end_session, (clicked, which) -> client.endSession(session))
             .setNegativeButton(android.R.string.cancel, null)
-            .show();
+            .create();
+        // 按钮色直接钉成当前模式的强调色（浅色 #4176E6 / 深色 #7AAAFF）：Material 的
+        // 默认取值在本项目的浅色基主题里始终是近黑的 #212121，深色对话框上看不见。
+        dialog.setOnShowListener(ignored -> tintDialogButtons(dialog));
+        dialog.show();
+    }
+
+    /** 把对话框两个按钮的文字色设成主题强调色，深浅模式下都够对比。 */
+    static void tintDialogButtons(androidx.appcompat.app.AlertDialog dialog) {
+        int color = dialog.getContext().getColor(com.termux.R.color.kilux_workspace_active);
+        android.widget.Button positive = dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE);
+        if (positive != null) positive.setTextColor(color);
+        android.widget.Button negative = dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEGATIVE);
+        if (negative != null) negative.setTextColor(color);
     }
 
     private String sessionMenuTitle(TerminalSession session) {

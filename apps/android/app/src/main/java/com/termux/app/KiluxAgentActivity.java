@@ -122,23 +122,6 @@ public class KiluxAgentActivity extends AppCompatActivity
     /** 流式行的节流重绘时钟（DSH 的 batch publication）。 */
     private final android.os.Handler streamTickHandler =
         new android.os.Handler(android.os.Looper.getMainLooper());
-    /** 固定在输入卡上方的运行指示（DSH 的 RunningStatus）；不进转录列表，避免被流式内容顶动。 */
-    private View runningStatus;
-    private TextView runningText;
-    /** 这一轮的开始时间；运行行每秒按它刷新用时。 */
-    private long runningStartedAt;
-    private static final long RUNNING_TICK_MS = 1000;
-    private final android.os.Handler runningTickHandler =
-        new android.os.Handler(android.os.Looper.getMainLooper());
-    private final Runnable runningTick = new Runnable() {
-        @Override
-        public void run() {
-            if (runningStatus == null || runningStatus.getVisibility() != View.VISIBLE) return;
-            long seconds = Math.max(1, (System.currentTimeMillis() - runningStartedAt) / 1000);
-            runningText.setText("深度求索中，用时 " + seconds + "秒 ···");
-            runningTickHandler.postDelayed(this, RUNNING_TICK_MS);
-        }
-    };
     private KiluxClient.Permission permission;
     private int bootAttempts;
     /** 当前轮是否在跑；插话/排队都看它（只是当前会话的快照）。 */
@@ -189,8 +172,6 @@ public class KiluxAgentActivity extends AppCompatActivity
                                              oldLeft, oldTop, oldRight, oldBottom) -> placeHero());
         emptyHint.post(this::placeHero);
         bottomStack = findViewById(R.id.kilux_bottom_stack);
-        runningStatus = findViewById(R.id.kilux_running_status);
-        runningText = findViewById(R.id.kilux_running_text);
         jumpBottom = findViewById(R.id.kilux_jump_bottom);
         final int transcriptBaseBottom = transcript.getPaddingBottom();
         bottomStack.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop,
@@ -737,13 +718,11 @@ public class KiluxAgentActivity extends AppCompatActivity
         historyHasMore = false;
         historyLoading = true;
         historyError = false;
-        stopRunningRow();
         adapter.replace(items);
         updateHistoryButton();
         int generation = ++streamGeneration;
         stream.reset();
         streamTickHandler.removeCallbacksAndMessages(null);
-        runningTickHandler.removeCallbacksAndMessages(null);
         eventTime = 0;
         turnRunning = runningSessions.contains(id);
         stopRequested = false;
@@ -1282,7 +1261,8 @@ public class KiluxAgentActivity extends AppCompatActivity
                 int used = event.optInt("used");
                 int window = event.optInt("window");
                 if (window > 0 && !KiluxPrefs.isPerfHidden(this)) {
-                    int percent = Math.min(100, used * 100 / window);
+                    // 和 stats 接口共用一套取整（DSH 的 ContextMeter 用 Math.round）。
+                    int percent = KiluxUsageFormat.contextPercent(used, window);
                     contextChip.setText(percent + "%");
                     contextRing.setPercent(percent);
                     statsRow.setVisibility(View.VISIBLE);
@@ -1301,9 +1281,6 @@ public class KiluxAgentActivity extends AppCompatActivity
                 if (!replayingSession) break;
                 replayingSession = false;
                 adapter.endBatch();
-                if (turnRunning && runningStatus.getVisibility() != View.VISIBLE) {
-                    startRunningRow(System.currentTimeMillis());
-                }
                 restoreScroll();
                 refreshSessions();
                 break;
@@ -1340,7 +1317,6 @@ public class KiluxAgentActivity extends AppCompatActivity
         stream.startTurn(header);
         eventTime = 0;
         adapter.add(header);
-        startRunningRow(started);
         runningSessions.add(session);
         turnRunning = true;
         stopRequested = false;
@@ -1353,7 +1329,6 @@ public class KiluxAgentActivity extends AppCompatActivity
     private void finishTurn(ChatItem endedTurn) {
         KiluxScrollController.Anchor anchor = scroll.record();
         KiluxScrollTrace.log("finishTurn:begin", scrollSnapshot());
-        stopRunningRow();
         boolean replay = replayingSession;
         runningSessions.remove(session);
         turnRunning = false;
@@ -1392,20 +1367,6 @@ public class KiluxAgentActivity extends AppCompatActivity
             refreshStats();
             refreshSessions();
         }
-    }
-
-    /** 运行指示（DSH 的 RunningStatus）：固定显示在输入卡上方，结束后由过程头替换。 */
-    private void startRunningRow(long startedAt) {
-        runningStartedAt = startedAt;
-        runningTickHandler.removeCallbacks(runningTick);
-        runningText.setText("深度求索中…");
-        runningStatus.setVisibility(View.VISIBLE);
-        runningTickHandler.postDelayed(runningTick, RUNNING_TICK_MS);
-    }
-
-    private void stopRunningRow() {
-        runningTickHandler.removeCallbacks(runningTick);
-        if (runningStatus != null) runningStatus.setVisibility(View.GONE);
     }
 
     /** 「工作步骤」是否完全展开（DSH 的 verbose）。 */
@@ -2125,7 +2086,6 @@ public class KiluxAgentActivity extends AppCompatActivity
     protected void onDestroy() {
         kernelWatch.removeCallbacksAndMessages(null);
         streamTickHandler.removeCallbacksAndMessages(null);
-        runningTickHandler.removeCallbacksAndMessages(null);
         client.shutdown();
         super.onDestroy();
     }

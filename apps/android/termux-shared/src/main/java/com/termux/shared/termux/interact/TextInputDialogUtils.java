@@ -1,7 +1,6 @@
 package com.termux.shared.termux.interact;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.text.Selection;
 import android.util.TypedValue;
@@ -10,17 +9,26 @@ import android.view.ViewGroup.LayoutParams;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 
+import androidx.appcompat.app.AlertDialog;
+
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
 public final class TextInputDialogUtils {
 
     public interface TextSetListener {
         void onTextSet(String text);
     }
 
+    /**
+     * @param buttonTextColor 按钮文字色（{@code 0} 表示沿用主题）。深色对话框上
+     *     Material 的默认按钮色是近黑的 #212121，必须由调用方给一个高对比色。
+     */
     public static void textInput(Activity activity, int titleText, String initialText,
                                  int positiveButtonText, final TextSetListener onPositive,
                                  int neutralButtonText, final TextSetListener onNeutral,
                                  int negativeButtonText, final TextSetListener onNegative,
-                                 final DialogInterface.OnDismissListener onDismiss) {
+                                 final DialogInterface.OnDismissListener onDismiss,
+                                 int buttonTextColor) {
         final EditText input = new EditText(activity);
         input.setSingleLine();
         if (initialText != null) {
@@ -47,7 +55,10 @@ public final class TextInputDialogUtils {
         layout.setPadding(paddingTopAndSides, paddingTopAndSides, paddingTopAndSides, paddingBottom);
         layout.addView(input);
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(activity)
+        // Material 对话框：跟随日/夜切换，按钮用 materialAlertDialogTheme 的
+        // colorPrimary（深色下是白色）。用框架 AlertDialog 时按钮取的是
+        // android:colorAccent（#212121），深色底上几乎看不见。
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(activity)
             .setTitle(titleText).setView(layout)
             .setPositiveButton(positiveButtonText, (d, whichButton) -> onPositive.onTextSet(input.getText().toString()));
 
@@ -66,6 +77,16 @@ public final class TextInputDialogUtils {
 
         dialogHolder[0] = builder.create();
         dialogHolder[0].setCanceledOnTouchOutside(false);
+        if (buttonTextColor != 0) {
+            int color = buttonTextColor;
+            dialogHolder[0].setOnShowListener(ignored -> {
+                for (int which : new int[]{AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE,
+                    AlertDialog.BUTTON_NEUTRAL}) {
+                    android.widget.Button button = dialogHolder[0].getButton(which);
+                    if (button != null) button.setTextColor(color);
+                }
+            });
+        }
         dialogHolder[0].show();
     }
 

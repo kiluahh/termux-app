@@ -88,7 +88,7 @@
                 android:paddingEnd="18dp"
                 android:paddingBottom="9dp"
                 android:text="允许一次"
-                android:textColor="#FFFFFFFF"
+                android:textColor="@color/kilux_page"
                 android:textSize="14sp" />
         </LinearLayout>
     </LinearLayout>

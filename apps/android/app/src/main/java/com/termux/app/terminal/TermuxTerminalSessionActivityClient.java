@@ -357,7 +357,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         TextInputDialogUtils.textInput(mActivity, R.string.title_rename_session, sessionToRename.mSessionName, R.string.action_rename_session_confirm, text -> {
             renameSession(sessionToRename, text);
             termuxSessionListNotifyUpdated();
-        }, -1, null, -1, null, null);
+        }, -1, null, -1, null, null,
+            mActivity.getColor(com.termux.R.color.kilux_workspace_active));
     }
 
     private void renameSession(TerminalSession sessionToRename, String text) {
