@@ -195,7 +195,7 @@ public class FileReceiverActivity extends AppCompatActivity {
             },
             android.R.string.cancel, text -> finish(), dialog -> {
                 if (mFinishOnDismissNameDialog) finish();
-            }, getColor(R.color.kilux_workspace_active));
+            });
     }
 
     public File saveStreamWithName(InputStream in, String attachmentFileName) {

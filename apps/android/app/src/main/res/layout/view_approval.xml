@@ -23,7 +23,7 @@
             android:id="@+id/kilux_approval_strip"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@color/kilux_warn_strip"
+            android:background="@drawable/bg_approval_strip"
             android:paddingStart="16dp"
             android:paddingTop="10dp"
             android:paddingEnd="16dp"

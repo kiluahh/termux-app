@@ -94,17 +94,6 @@
 
         <!-- Dialog message text style. -->
         <item name="materialAlertDialogBodyTextStyle">@style/BaseDialog.Message.Text.Light</item>
-
-        <!-- Dialog buttons. -->
-        <item name="buttonBarPositiveButtonStyle">@style/BaseDialog.Button.Light</item>
-        <item name="buttonBarNegativeButtonStyle">@style/BaseDialog.Button.Light</item>
-        <item name="buttonBarNeutralButtonStyle">@style/BaseDialog.Button.Light</item>
-    </style>
-
-    <!-- 对话框按钮文字色：Material 的默认取值（colorPrimary/colorSecondary）在本项目
-         的浅色基主题下始终是黑的，深色对话框里就看不见了，这里直接钉死。 -->
-    <style name="BaseDialog.Button.Light" parent="@style/Widget.MaterialComponents.Button.TextButton">
-        <item name="android:textColor">@color/black</item>
     </style>
 
     <!-- BaseDialog DayNight theme. -->

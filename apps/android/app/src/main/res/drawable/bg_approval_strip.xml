@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 审批卡顶部的「等待审批」条带：只给上两角圆角，半径比卡片（20dp）小 1dp，
+     让条带落在 1dp 描边里面。条带原来是个直角矩形，盖住卡片上沿后卡片的
+     上两角就变方了，和下面 20dp 的圆角对不上。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/kilux_warn_strip" />
+    <corners
+        android:topLeftRadius="19dp"
+        android:topRightRadius="19dp" />
+</shape>

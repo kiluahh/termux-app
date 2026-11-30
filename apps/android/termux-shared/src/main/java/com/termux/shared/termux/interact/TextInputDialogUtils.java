@@ -19,16 +19,11 @@ public final class TextInputDialogUtils {
         void onTextSet(String text);
     }
 
-    /**
-     * @param buttonTextColor 按钮文字色（{@code 0} 表示沿用主题）。深色对话框上
-     *     Material 的默认按钮色是近黑的 #212121，必须由调用方给一个高对比色。
-     */
     public static void textInput(Activity activity, int titleText, String initialText,
                                  int positiveButtonText, final TextSetListener onPositive,
                                  int neutralButtonText, final TextSetListener onNeutral,
                                  int negativeButtonText, final TextSetListener onNegative,
-                                 final DialogInterface.OnDismissListener onDismiss,
-                                 int buttonTextColor) {
+                                 final DialogInterface.OnDismissListener onDismiss) {
         final EditText input = new EditText(activity);
         input.setSingleLine();
         if (initialText != null) {
@@ -77,16 +72,9 @@ public final class TextInputDialogUtils {
 
         dialogHolder[0] = builder.create();
         dialogHolder[0].setCanceledOnTouchOutside(false);
-        if (buttonTextColor != 0) {
-            int color = buttonTextColor;
-            dialogHolder[0].setOnShowListener(ignored -> {
-                for (int which : new int[]{AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE,
-                    AlertDialog.BUTTON_NEUTRAL}) {
-                    android.widget.Button button = dialogHolder[0].getButton(which);
-                    if (button != null) button.setTextColor(color);
-                }
-            });
-        }
+        // 按钮用对话框内容区的文字色，和正文同层：Material 默认那套在深色下是近黑的。
+        dialogHolder[0].setOnShowListener(ignored ->
+            AlertDialogUtils.tintButtonsLikeBody(dialogHolder[0]));
         dialogHolder[0].show();
     }
 
