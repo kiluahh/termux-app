@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- 改动卡表头左侧的图标块，DSH 的 `.tile`：40dp 见方、10dp 圆角、
-     card-tile-fill 底色 + 0.5dp border-l1 描边。 -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <solid android:color="@color/kilux_card_tile" />
-    <corners android:radius="10dp" />
-    <stroke android:width="0.5dp" android:color="@color/kilux_border_l1" />
-</shape>

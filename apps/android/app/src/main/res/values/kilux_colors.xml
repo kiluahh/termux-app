@@ -1,58 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Kilux agent 界面配色，取自 DSH 的 design-platform（浅色主题）:
-     bg-layer-1 / label-primary|secondary|tertiary / border-l4 / specific-bubble。 -->
+<!-- Kilux 界面基础色：文件管理器标题栏/按钮。 -->
 <resources>
     <color name="kilux_page">#FFFFFFFF</color>
     <color name="kilux_text">#FF0F1115</color>
-    <color name="kilux_secondary">#FF61666B</color>
-    <color name="kilux_tertiary">#FF81858C</color>
-    <color name="kilux_border">#29000000</color>
-    <color name="kilux_bubble">#FFEDF3FE</color>
-    <!-- 当前工作区的文件夹图标（DSH 的 state-business-primary：浅色 deepseek-500、深色 deepseek-400） -->
-    <color name="kilux_workspace_active">#FF4176E6</color>
-    <!-- DSH 的 button-info-fill：浅色用 deepseek-500，深色（values-night）用 deepseek-400 -->
-    <color name="kilux_send">#FF4176E6</color>
-    <color name="kilux_inline_code">#FFF1F3F5</color>
-    <color name="kilux_tool_bg">#FFF7F8FA</color>
-    <color name="kilux_chip_bg">#0F263148</color>
-    <color name="kilux_error">#FFF25A5A</color>
-    <color name="kilux_warn">#FFDD8629</color>
-    <!-- 会话状态点：取自 DSH 的 dsw-alias-state 系列令牌 -->
-    <color name="kilux_state_green">#FF22C55E</color>
-    <color name="kilux_state_amber">#FFF59E0B</color>
-    <color name="kilux_state_violet">#FFA78BFA</color>
-    <color name="kilux_state_red">#FFF25A5A</color>
-    <color name="kilux_state_idle">#FF545557</color>
-    <!-- 审批条带底色：state-warn-tertiary（浅色为 amber-100） -->
-    <color name="kilux_warn_strip">#FFFEF5E7</color>
-    <!-- 设置面板：DSH design-platform 的模块填充与三档描边 -->
-    <color name="kilux_module">#FFF5F6F7</color>
-    <color name="kilux_nav_active">#FFEBEEF2</color>
-    <color name="kilux_border_l2">#1A000000</color>
-    <color name="kilux_border_l3">#1F000000</color>
-    <color name="kilux_border_l4">#29000000</color>
-    <color name="kilux_selected_border">#FFADB2B8</color>
-    <color name="kilux_skeleton">#0A000000</color>
-    <!-- 代码/工具卡片底色（DSH 的 markdown-code-block）与会话行选中底色 -->
-    <color name="kilux_code_bg">#FFF9FAFB</color>
-    <!-- 侧栏导航行按压水波纹 -->
-    <color name="kilux_ripple">#14263148</color>
-    <color name="kilux_row_active">#FFF2F3F4</color>
-    <!-- 开关滑块：对齐 DSH 的 switch-thumb 与 label-primary-foreground 两个令牌 -->
-    <color name="kilux_switch_thumb">#FFFFFFFF</color>
-    <color name="kilux_switch_thumb_on">#FFFFFFFF</color>
-    <!-- 表单字段底、空态插画：取自 DSH design-platform 的 bg-layer-1 与 illustration 令牌 -->
-    <color name="kilux_bg_layer_1">#FFFFFFFF</color>
-    <!-- 文件改动卡（DSH 的 ChangedFiles）：卡片底 card-fill、图标块 tile-fill、hairline l1 -->
-    <color name="kilux_card_fill">#FFFAFAFA</color>
-    <color name="kilux_card_tile">#FFFDFDFD</color>
-    <color name="kilux_border_l1">#0A000000</color>
-    <color name="kilux_illustration_background">#FFF5F7FA</color>
-    <color name="kilux_illustration_backing">#FFCAD2DB</color>
-    <color name="kilux_illustration_surface">#FFEDF0F4</color>
-    <color name="kilux_illustration_detail">#FFCAD2DB</color>
-    <color name="kilux_illustration_inset">#FFEDF0F4</color>
-    <color name="kilux_illustration_shadow">#FFEDF0F4</color>
-    <!-- 悬浮「回到底部」按钮（DSH toBottom：white / neutral-850） -->
-    <color name="kilux_floating_fill">#FFFFFFFF</color>
 </resources>

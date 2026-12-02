@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- DSH toBottom：34dp 圆形、0.5dp l3 描边、浮层底色。 -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="oval">
-    <solid android:color="@color/kilux_floating_fill" />
-    <stroke
-        android:width="0.5dp"
-        android:color="@color/kilux_border_l3" />
-</shape>

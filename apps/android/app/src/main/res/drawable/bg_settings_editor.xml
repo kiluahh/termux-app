@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- 提供商编辑卡：bg-module-platform 填充 + radius-lg 16dp。 -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="@color/kilux_module" />
-    <corners android:radius="16dp" />
-</shape>

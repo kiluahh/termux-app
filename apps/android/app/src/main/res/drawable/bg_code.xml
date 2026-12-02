@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- 代码卡：radius-lg = 16dp，底色 markdown-code-block（浅色为 neutral-bluish-50）。 -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="@color/kilux_code_bg" />
-    <corners android:radius="16dp" />
-</shape>

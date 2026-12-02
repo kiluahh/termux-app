@@ -1,54 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 深色主题：取值来自 DSH design-platform 的 `body[data-ds-dark-theme]` 令牌
-     （bg-base / label-primary|secondary|tertiary / specific-bubble / module 等）。 -->
+<!-- Kilux 界面基础色（深色）。 -->
 <resources>
     <color name="kilux_page">#FF1B1B1C</color>
     <color name="kilux_text">#FFF9FAFB</color>
-    <color name="kilux_secondary">#FFCFD3D6</color>
-    <color name="kilux_tertiary">#FFADB2B8</color>
-    <color name="kilux_border">#33FFFFFF</color>
-    <color name="kilux_bubble">#FF2C2C2E</color>
-    <!-- 当前工作区的文件夹图标（DSH 的 state-business-primary：浅色 deepseek-500、深色 deepseek-400） -->
-    <color name="kilux_workspace_active">#FF7AAAFF</color>
-    <color name="kilux_send">#FF7AAAFF</color>
-    <color name="kilux_inline_code">#FF292929</color>
-    <color name="kilux_tool_bg">#FF2C2C2E</color>
-    <color name="kilux_chip_bg">#14FFFFFF</color>
-    <color name="kilux_error">#FFF25A5A</color>
-    <color name="kilux_warn">#FFF59E0B</color>
-    <color name="kilux_state_green">#FF22C55E</color>
-    <color name="kilux_state_amber">#FFF59E0B</color>
-    <color name="kilux_state_violet">#FFA78BFA</color>
-    <color name="kilux_state_red">#FFF25A5A</color>
-    <color name="kilux_state_idle">#FF545557</color>
-    <color name="kilux_warn_strip">#FF27241F</color>
-    <color name="kilux_module">#FF2C2C2E</color>
-    <color name="kilux_nav_active">#FF353536</color>
-    <color name="kilux_border_l2">#1FFFFFFF</color>
-    <color name="kilux_border_l3">#29FFFFFF</color>
-    <color name="kilux_border_l4">#33FFFFFF</color>
-    <color name="kilux_selected_border">#FF61666B</color>
-    <color name="kilux_skeleton">#14FFFFFF</color>
-    <!-- 代码/工具卡片底色（DSH 的 markdown-code-block）与会话行选中底色 -->
-    <color name="kilux_code_bg">#FF232324</color>
-    <!-- 侧栏导航行按压水波纹 -->
-    <color name="kilux_ripple">#1FFFFFFF</color>
-    <color name="kilux_row_active">#14FFFFFF</color>
-    <!-- 开关滑块：对齐 DSH 的 switch-thumb 与 label-primary-foreground 两个令牌 -->
-    <color name="kilux_switch_thumb">#FFADB2B8</color>
-    <color name="kilux_switch_thumb_on">#FF0F1115</color>
-    <!-- 表单字段底、空态插画：深色主题的 bg-layer-1（#232324）与 illustration 令牌 -->
-    <color name="kilux_bg_layer_1">#FF232324</color>
-    <!-- 文件改动卡：深色 card-fill = neutral-850，tile 叠 5% 白，hairline l1 -->
-    <color name="kilux_card_fill">#FF212123</color>
-    <color name="kilux_card_tile">#FF2C2C2E</color>
-    <color name="kilux_border_l1">#0FFFFFFF</color>
-    <color name="kilux_illustration_background">#FF2C2C2E</color>
-    <color name="kilux_illustration_backing">#FF43454A</color>
-    <color name="kilux_illustration_surface">#FF2C2C2E</color>
-    <color name="kilux_illustration_detail">#FF81858C</color>
-    <color name="kilux_illustration_inset">#FF43454A</color>
-    <color name="kilux_illustration_shadow">#FF43454A</color>
-    <!-- 悬浮「回到底部」按钮（DSH toBottom：white / neutral-850） -->
-    <color name="kilux_floating_fill">#FF2C2C2E</color>
 </resources>

@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- 取自 DSH ui-primitives/src/icons/artwork.ts 的 `user-outline` 图形。 -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="16dp"
-    android:height="16dp"
-    android:viewportWidth="16"
-    android:viewportHeight="16">
-    <path android:pathData="M1.5 14C1.5 10.75 4.75 9.5 8 9.5C11.25 9.5 14.5 10.75 14.5 14" android:strokeColor="#FF0F1115" android:strokeWidth="1.3" android:fillColor="#00000000" android:strokeLineCap="round" android:strokeLineJoin="round" />
-</vector>

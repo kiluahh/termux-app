@@ -255,7 +255,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         setSettingsButtonView();
         setFileManagerButtonView();
-        setAgentButtonView();
 
         setNewSessionButtonView();
 
@@ -633,17 +632,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         ImageButton fileManagerButton = findViewById(R.id.file_manager_button);
         fileManagerButton.setOnClickListener(v -> {
             ActivityUtils.startActivity(this, new Intent(this, FileManagerActivity.class));
-        });
-    }
-
-    /** 气泡图标：回到 agent 主界面（KiluxAgentActivity）。 */
-    private void setAgentButtonView() {
-        ImageButton agentButton = findViewById(R.id.agent_button);
-        agentButton.setOnClickListener(v -> {
-            getDrawer().closeDrawers();
-            Intent intent = new Intent(this, KiluxAgentActivity.class);
-            intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
-            ActivityUtils.startActivity(this, intent);
         });
     }
 

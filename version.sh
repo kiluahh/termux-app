@@ -6,7 +6,6 @@ set -e
 
 CHANGELOG_DIR="changelogs"
 BUILD_GRADLE="apps/android/app/build.gradle"
-KERNEL_VERSION_FILE="apps/android/app/src/main/assets/kilux/VERSION"
 
 DRY_RUN=false
 MESSAGE=""
@@ -58,9 +57,6 @@ else
     exit 1
 fi
 
-# The kernel extraction trigger and the APK version are one value.
-printf '%s\n' "$VERSION_NAME" > "$KERNEL_VERSION_FILE"
-
 # Create changelog
 mkdir -p "$CHANGELOG_DIR"
 CHANGELOG_FILE="$CHANGELOG_DIR/${VERSION_NAME}.md"
@@ -77,5 +73,4 @@ ${MESSAGE:-<!-- 填写本次更新内容 -->}
 EOF
 
 echo "Version: $VERSION_NAME (code: $VERSION_CODE)"
-echo "Kernel asset version: $KERNEL_VERSION_FILE"
 echo "Changelog: $CHANGELOG_FILE"

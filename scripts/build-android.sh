@@ -49,15 +49,12 @@ TASK="${TASKS[*]}"
 cd "$ROOT"
 
 # Debug builds get a fresh date sequence unless the caller opts out (release
-# pipelines keep the version they signed). `version.sh` also writes the kernel
-# asset trigger, so APK and kilux-agent versions never drift apart.
+# pipelines keep the version they signed).
 if [[ "$TASK" == *assembleDebug* && "${KILUX_NO_VERSION_BUMP:-0}" != "1" ]]; then
   "$ROOT/version.sh" -m "Debug build" >/dev/null
 fi
 APP_VERSION="$(sed -n 's/.*versionName "\([^"]*\)".*/\1/p' "$ROOT/apps/android/app/build.gradle" | head -1)"
-KERNEL_VERSION_FILE="$ROOT/apps/android/app/src/main/assets/kilux/VERSION"
-printf '%s\n' "$APP_VERSION" > "$KERNEL_VERSION_FILE"
-echo "[build-apk] version $APP_VERSION (kernel asset synced)"
+echo "[build-apk] version $APP_VERSION"
 
 cd "$ROOT/apps/android"
 [ -x gradlew ] || chmod +x gradlew

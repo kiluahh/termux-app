@@ -9,7 +9,7 @@ import androidx.appcompat.app.AppCompatDelegate;
  * 外观偏好（浅色 / 深色 / 跟随系统）落到 AppCompat 的夜间模式上。
  *
  * <p>颜色本身在 {@code values/kilux_colors.xml} 与 {@code values-night/kilux_colors.xml}
- * 两套里，取值来自 DSH design-platform 的浅色与深色令牌，所以切换夜间模式即可整屏换肤。
+ * 两套里，切换夜间模式即可整屏换肤。
  */
 final class KiluxTheme {
 

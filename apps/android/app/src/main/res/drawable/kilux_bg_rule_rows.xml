@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- 规则行组：DSH .ruleRows 的 12dp 横向内边距由行布局给，这里只有 16dp 圆角和 hairline。 -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="@color/kilux_page" />
-    <corners android:radius="16dp" />
-    <stroke android:width="0.5dp" android:color="@color/kilux_border_l3" />
-</shape>

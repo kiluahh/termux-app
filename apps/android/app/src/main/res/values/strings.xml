@@ -322,10 +322,4 @@
     <string name="action_save">Save</string>
 
 
-    <!-- Kilux agent surfaces -->
-    <string name="action_open_agent">Open Kilux chat</string>
-    <string name="kilux_starting">Starting the Kilux agent…</string>
-    <string name="kilux_agent_unreachable">kilux-agent is not answering on port %1$d</string>
-    <string name="kilux_agent_start_failed">Could not start kilux-agent: %1$s</string>
-    <string name="kilux_assets_failed">Could not unpack the agent assets: %1$s</string>
 </resources>

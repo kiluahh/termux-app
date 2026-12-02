@@ -1,72 +1,57 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to Claude Code when working in this repository.
 
 ## What This Project Is
 
 Kilux — a fork of Termux (Android terminal emulator + Linux environment), renamed and customized. Based on Termux 0.118.0. Merged with termux-api for full API support. Uses date-based versioning (YYYY.MM.DD.N).
 
+The launcher opens `TermuxActivity` directly. The app intentionally contains no AI chat UI and no local agent kernel. Claude Code is supported through the one-click installer in Settings, which runs it inside a normal terminal session.
+
 ## Build Commands
 
 **Before building, run `./version.sh` from repo root** to set the date-based version.
-`scripts/build-android.sh assembleDebug` now bumps the sequence automatically (set
-`KILUX_NO_VERSION_BUMP=1` to opt out); every build keeps `apps/android/app/build.gradle` and
-`apps/android/app/src/main/assets/kilux/VERSION` in sync from that single value.
+`scripts/build-android.sh assembleDebug` bumps the sequence automatically (set
+`KILUX_NO_VERSION_BUMP=1` to opt out); every build keeps `apps/android/app/build.gradle` in sync
+with that single value.
 
 All gradle commands run from `apps/android/`.
 
 ```bash
 # Debug build
-JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
-ANDROID_HOME="C:/Users/inkre/AppData/Local/Android/Sdk" \
-ANDROID_NDK_HOME="C:/Users/inkre/AppData/Local/Android/Sdk/ndk/29.0.14206865" \
-./gradlew assembleDebug
+JAVA_HOME="/usr/lib/jvm/java-21-openjdk-amd64" ./gradlew assembleDebug
 # APK: app/build/outputs/apk/debug/termux-app_apt-android-7-debug_*.apk
 
 # Release build (requires signing key)
 ./gradlew assembleRelease
-# APK: app/build/outputs/apk/release/termux-app_apt-android-7-release_universal.apk
-
-# Run tests
-./gradlew test
-
-# Incremental install to emulator
-adb -s emulator-5554 install -r app/build/outputs/apk/debug/termux-app_apt-android-7-debug_x86_64.apk
 ```
 
-From the repository root, the supported entry points are:
+From the repository root:
 
 ```bash
-scripts/build-kilux-agent.sh          # cross-compile and copy kilux-agent into assets
 scripts/build-android.sh assembleDebug
-scripts/test.sh                       # Rust + Android unit tests
+scripts/test.sh                         # Android unit tests
 ```
 
 APK output directory (relative to repo root): `apps/android/app/build/outputs/apk/`
 
-**交付构建：debug 和 release 一起出。** 一个命令搞定，两者版本号相同：
+**交付构建：debug 和 release 一起出。** 版本号相同：
 
 ```bash
 KILUX_NO_VERSION_BUMP=1 ./scripts/build-android.sh assembleDebug assembleRelease
 ```
 
-只出其中一个就直接交付，属于漏项——用户会自己装 debug 包验证，别让他再问一次。
-
 ## Repository Layout
-
-Kilux is a monorepo with two product units and shared support directories:
 
 | Path | Role |
 |---|---|
 | `apps/android/` | Android app and Termux modules (the only APK source) |
-| `crates/kilux-agent/` | Rust agent kernel, built as the `kilux-agent` binary and packaged into the APK assets |
-| `docs/` | Architecture, guides, agent protocol, reference screenshots, plans |
-| `tools/` | Demo provider, UI capture, emulator smoke tests |
-| `scripts/` | `build-android.sh`, `build-kilux-agent.sh`, `test.sh` |
-| `third_party/dsh-termux/` | Independent DSH-on-Termux installer, not part of the main build |
+| `docs/` | Build, permissions and architecture docs |
+| `tools/termux/` | Emulator smoke tests |
+| `scripts/` | `build-android.sh`, `test.sh` |
 
 Do not add new top-level application directories. Put runnable apps under `apps/`, reusable
-Rust code under `crates/`, and development-only helpers under `tools/`.
+Rust/native code under the relevant module, and development-only helpers under `tools/`.
 
 ## Project Architecture
 
@@ -74,16 +59,16 @@ Five Gradle modules:
 
 | Module | Path | Role |
 |--------|------|------|
-| `app` | `app/` | Main Android app: Activity, Settings, Bootstrap installer, Service |
+| `app` | `app/` | Main Android app: Activity, Settings, Bootstrap installer, Service, file manager, editor |
 | `termux-shared` | `termux-shared/` | Shared library: constants, properties, theme, extra keys, file utils |
 | `terminal-emulator` | `terminal-emulator/` | Core terminal emulation engine (TerminalEmulator, TerminalSession) |
 | `terminal-view` | `terminal-view/` | Android View layer: TerminalView (canvas rendering), TerminalRenderer |
-| `termux-api` | `termux-api/` | Android API library: SocketListener, broadcast receiver, ~40 API implementations (Camera, Clipboard, Notification, Sensor, etc.) |
+| `termux-api` | `termux-api/` | Android API library: SocketListener, broadcast receiver, ~40 API implementations |
 
 ### Key source files
 
 | File | Purpose |
-|------|---------|
+|---|---|
 | `app/.../TermuxActivity.java` | Main terminal activity, toolbar, drawer wiring |
 | `app/.../TermuxInstaller.java` | Bootstrap extraction, motd writing, storage symlinks, CRLF filtering |
 | `app/.../TermuxService.java` | Background terminal service, session management |
@@ -100,20 +85,13 @@ Five Gradle modules:
 | `terminal-view/.../TerminalRenderer.java` | Canvas-based text rendering engine |
 | `termux-api/.../TermuxApiReceiver.java` | Broadcast receiver handling API requests from terminal scripts |
 | `termux-api/.../SocketListener.java` | Unix socket server receiving script calls |
-| `termux-api/.../TermuxAPIConstants.java` | API constants (action names, extras keys) |
-| `app/src/main/res/layout/activity_termux.xml` | Main layout (toolbar, drawer, terminal, extra keys) |
-| `app/src/main/res/values/strings.xml` | String resources with XML entity `&TERMUX_APP_NAME;` |
-| `termux-shared/src/main/res/values/strings.xml` | Same entity definition for shared module |
-
-### About page data flow
-
-`SettingsActivity.configureAboutPreference()` → `TermuxUtils.getAppInfoMarkdownString()` → `AndroidUtils.getAppInfoMarkdownString()` + `TermuxUtils.getAppInfoMarkdownStringInner()` (adds BASED_ON, package variant).
 
 ## Important Modifications Made
 
 - App name: **Kilux** (changed in `strings.xml` XML entities + `TermuxConstants.java`)
 - Added `BASED_ON` field in About page showing "Termux 0.118.0"
 - Added `KILUX_GITHUB_REPO_URL` constant for GitHub attribution
+- Launcher goes straight to `TermuxActivity`; app icon is the original Termux `>_` icon
 - Top toolbar with hamburger menu opens session drawer
 - Terminal toolbar has 4 pages: custom keyboard (7×2 editable keys, leftmost) → extra keys → common symbols (14 symbol keys) → single-line text input; opens on the extra-keys page by default
 - Terminal settings: Termux mirror switcher (rewrites APT sources, then runs `apt-get update`) and Custom keyboard editor
@@ -125,6 +103,7 @@ Five Gradle modules:
 - File manager: browse, multi-select, copy/move/delete/rename operations
 - Text editor: line number gutter, file open/save
 - Runtime CRLF filtering in TermuxInstaller: strips `\r` from scripts corrupted by Windows `core.autocrlf`
+- Claude Code one-click installer in Settings (`res/raw/setup_claude_code.sh`)
 
 ## Native Code
 
@@ -140,13 +119,7 @@ Date-based versioning (`YYYY.MM.DD.N`). Managed via `version.sh` at repo root.
 ./version.sh --dry-run    # Preview only, no changes
 ```
 
-`version.sh` writes both the APK version (`apps/android/app/build.gradle`) and the kernel
-extraction trigger (`apps/android/app/src/main/assets/kilux/VERSION`). UI code must read
-`KiluxVersion.name()` / `BuildConfig.VERSION_NAME`, never a literal.
-
-- **versionName**: `YYYY.MM.DD.N` (e.g. `2026.05.20.1`) in `apps/android/app/build.gradle`
-- **versionCode**: `YYYYMMDD * 100 + N` integer, N = same-day sequence (e.g. `2026.05.20.1` -> `2026052001`). Must stay monotonic, or Android rejects the new build as a downgrade.
-- **Changelogs**: `changelogs/YYYY.MM.DD.N.md` — one file per version
-- Sequence N auto-increments by scanning existing changelogs for the current date
-- `TERMUX_APP_BASED_ON` in `TermuxConstants.java` — always keep in sync with upstream base version
-- `validateVersionName()` in `apps/android/app/build.gradle` enforces the date format
+- **versionName**: `YYYY.MM.DD.N` in `apps/android/app/build.gradle`
+- **versionCode**: `YYYYMMDD * 100 + N`; must stay monotonic
+- **Changelogs**: `changelogs/YYYY.MM.DD.N.md`
+- `TERMUX_APP_BASED_ON` in `TermuxConstants.java` — keep in sync with upstream base version

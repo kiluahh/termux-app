@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- 失败命令的退出码胶囊：module 底 + 0.5dp 描边，文字用 error 色。 -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="@color/kilux_module" />
-    <corners android:radius="6dp" />
-    <stroke android:width="0.5dp" android:color="@color/kilux_border_l3" />
-</shape>

@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- 「+ 新建」分体按钮的左半：primary 填充、仅左侧 12dp 圆角。 -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="@color/kilux_text" />
-    <corners android:topLeftRadius="12dp" android:bottomLeftRadius="12dp" />
-</shape>

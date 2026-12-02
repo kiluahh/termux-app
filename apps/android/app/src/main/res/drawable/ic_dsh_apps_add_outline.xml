@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- 取自 DSH artwork.ts 的 `apps-add-outline`（web 侧栏「更多」用的就是这个）。 -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="16dp" android:height="16dp" android:viewportWidth="16" android:viewportHeight="16">
-    <path android:pathData="M11.75 1.75v5M9.25 4.25h5" android:strokeColor="#FF61666B" android:strokeWidth="1" android:fillColor="#00000000" android:strokeLineCap="round" android:strokeLineJoin="round" />
-    <path android:pathData="M3.25,2.25 H5.25 A1.0,1.0 0 0 1 6.25,3.25 V5.25 A1.0,1.0 0 0 1 5.25,6.25 H3.25 A1.0,1.0 0 0 1 2.25,5.25 V3.25 A1.0,1.0 0 0 1 3.25,2.25 Z" android:strokeColor="#FF61666B" android:strokeWidth="1" android:fillColor="#00000000" android:strokeLineCap="round" android:strokeLineJoin="round" />
-    <path android:pathData="M3.25,9.75 H5.25 A1.0,1.0 0 0 1 6.25,10.75 V12.75 A1.0,1.0 0 0 1 5.25,13.75 H3.25 A1.0,1.0 0 0 1 2.25,12.75 V10.75 A1.0,1.0 0 0 1 3.25,9.75 Z" android:strokeColor="#FF61666B" android:strokeWidth="1" android:fillColor="#00000000" android:strokeLineCap="round" android:strokeLineJoin="round" />
-    <path android:pathData="M10.75,9.75 H12.75 A1.0,1.0 0 0 1 13.75,10.75 V12.75 A1.0,1.0 0 0 1 12.75,13.75 H10.75 A1.0,1.0 0 0 1 9.75,12.75 V10.75 A1.0,1.0 0 0 1 10.75,9.75 Z" android:strokeColor="#FF61666B" android:strokeWidth="1" android:fillColor="#00000000" android:strokeLineCap="round" android:strokeLineJoin="round" />
-</vector>

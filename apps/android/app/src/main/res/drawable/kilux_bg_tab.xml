@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- 未选中 chip：透明底 + radius-sm 8dp（按压/选中另用 selector）。 -->
-<selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:state_pressed="true" android:drawable="@drawable/kilux_bg_tab_pressed" />
-    <item android:drawable="@android:color/transparent" />
-</selector>

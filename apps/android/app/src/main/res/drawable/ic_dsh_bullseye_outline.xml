@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- 会话行的状态点：实心小圆（DSH 行首的状态标记）。 -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="12dp" android:height="12dp" android:viewportWidth="16" android:viewportHeight="16">
-    <path android:pathData="M8,4.5 A3.5,3.5 0 1 0 8,11.5 A3.5,3.5 0 1 0 8,4.5 Z"
-        android:strokeColor="#FF81858C" android:strokeWidth="1.4" android:fillColor="#00000000" />
-</vector>
