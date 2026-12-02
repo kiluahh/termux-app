@@ -44,6 +44,14 @@ scripts/test.sh                       # Rust + Android unit tests
 
 APK output directory (relative to repo root): `apps/android/app/build/outputs/apk/`
 
+**交付构建：debug 和 release 一起出。** 一个命令搞定，两者版本号相同：
+
+```bash
+KILUX_NO_VERSION_BUMP=1 ./scripts/build-android.sh assembleDebug assembleRelease
+```
+
+只出其中一个就直接交付，属于漏项——用户会自己装 debug 包验证，别让他再问一次。
+
 ## Repository Layout
 
 Kilux is a monorepo with two product units and shared support directories:

@@ -12,6 +12,8 @@
 # Usage:
 #   .build/build-apk.sh                 # assembleDebug
 #   .build/build-apk.sh assembleRelease # signed release APK
+#   .build/build-apk.sh assembleDebug assembleRelease
+#                                       # 交付用：两个包一起出（同版本号）
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -33,8 +35,16 @@ else
   echo "[build-apk] proxy $PROXY_HOST:$PROXY_PORT unreachable, going direct"
 fi
 
-TASK="${1:-assembleDebug}"
-shift || true
+# 开头的非选项参数是 gradle 任务；剩下的（--offline 之类）原样转给 gradle。
+TASKS=()
+while [[ $# -gt 0 && "$1" != -* ]]; do
+  TASKS+=("$1")
+  shift
+done
+if [[ ${#TASKS[@]} -eq 0 ]]; then
+  TASKS=(assembleDebug)
+fi
+TASK="${TASKS[*]}"
 
 cd "$ROOT"
 
@@ -51,7 +61,7 @@ echo "[build-apk] version $APP_VERSION (kernel asset synced)"
 
 cd "$ROOT/apps/android"
 [ -x gradlew ] || chmod +x gradlew
-./gradlew "$TASK" --console=plain "$@"
+./gradlew "${TASKS[@]}" --console=plain --no-daemon -Dorg.gradle.jvmargs=-Xmx2g "$@"
 
 echo "[build-apk] artifacts:"
 ls -lh app/build/outputs/apk/*/*.apk
