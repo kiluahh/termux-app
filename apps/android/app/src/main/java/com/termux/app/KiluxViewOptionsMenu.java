@@ -18,7 +18,7 @@ import com.termux.R;
 
 /**
  * 侧栏「视图选项」浮层，照 DSH `ui-workspace` 的 `ViewOptionsMenu`：
- * 分组方式（按工作区 / 按工作区树 / 单列表）、排序方式（最近更新）、
+ * 分组方式（按工作区 / 按工作区树 / 单列表）、排序方式（最近更新 / 创建时间 / 名称）、
  * 筛选会话（隐藏已归档 / 全部对话 / 仅显示已归档）。
  *
  * <p>尺寸取自 `ui-primitives` 的 `Menu.module.css`（dense）：行高 30、行内边距 `4px 8px`、
@@ -31,6 +31,8 @@ final class KiluxViewOptionsMenu {
     static final int GROUP_FLAT = 2;
 
     static final int ORDER_UPDATED = 1;
+    static final int ORDER_CREATED = 2;
+    static final int ORDER_ALPHA = 3;
 
     static final int ARCHIVE_HIDE = 0;
     static final int ARCHIVE_SHOW = 1;
@@ -74,6 +76,10 @@ final class KiluxViewOptionsMenu {
         addHeading(context, card, "排序方式");
         addRow(context, card, "order-updated", "最近更新",
             R.drawable.ic_dsh_clock_outline, orderBy == ORDER_UPDATED, pickAndClose);
+        addRow(context, card, "order-created", "创建时间",
+            R.drawable.ic_dsh_calendar_outline, orderBy == ORDER_CREATED, pickAndClose);
+        addRow(context, card, "order-alpha", "名称",
+            R.drawable.ic_dsh_flat_list_outline, orderBy == ORDER_ALPHA, pickAndClose);
 
         addSeparator(context, card);
 

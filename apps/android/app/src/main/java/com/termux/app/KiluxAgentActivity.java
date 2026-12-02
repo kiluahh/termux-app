@@ -375,8 +375,9 @@ public class KiluxAgentActivity extends AppCompatActivity
         sidebarGroup = readIntPref(KiluxPrefs.SIDEBAR_GROUP, KiluxViewOptionsMenu.GROUP_WORKSPACE);
         sidebarOrder = readIntPref(KiluxPrefs.SIDEBAR_ORDER, KiluxViewOptionsMenu.ORDER_UPDATED);
         sidebarArchive = readIntPref(KiluxPrefs.SIDEBAR_ARCHIVED, KiluxViewOptionsMenu.ARCHIVE_HIDE);
-        // 拖拽排序已移除；旧的「手动排序」偏好统一落到「最近更新」。
-        if (sidebarOrder != KiluxViewOptionsMenu.ORDER_UPDATED) {
+        // 拖拽排序已移除；旧偏好里的「手动排序」统一落到「最近更新」。
+        if (sidebarOrder < KiluxViewOptionsMenu.ORDER_UPDATED
+            || sidebarOrder > KiluxViewOptionsMenu.ORDER_ALPHA) {
             sidebarOrder = KiluxViewOptionsMenu.ORDER_UPDATED;
         }
         sessionAdapter.setViewOptions(sidebarGroup, sidebarOrder, sidebarArchive);
@@ -1017,6 +1018,12 @@ public class KiluxAgentActivity extends AppCompatActivity
             case "order-updated":
                 sidebarOrder = KiluxViewOptionsMenu.ORDER_UPDATED;
                 break;
+            case "order-created":
+                sidebarOrder = KiluxViewOptionsMenu.ORDER_CREATED;
+                break;
+            case "order-alpha":
+                sidebarOrder = KiluxViewOptionsMenu.ORDER_ALPHA;
+                break;
             case "archive-hide":
                 sidebarArchive = KiluxViewOptionsMenu.ARCHIVE_HIDE;
                 break;
@@ -1173,6 +1180,9 @@ public class KiluxAgentActivity extends AppCompatActivity
                     if (!row.workspace.isEmpty() && !workspaces.contains(row.workspace)) {
                         workspaces.add(row.workspace);
                     }
+                }
+                for (String workspace : workspaces) {
+                    KiluxWorkspaceStore.rememberCreated(KiluxAgentActivity.this, workspace);
                 }
                 KiluxWorkspaceStore.save(KiluxAgentActivity.this, workspaces);
                 sessionAdapter.setWorkspaces(workspaces);
@@ -2423,8 +2433,15 @@ public class KiluxAgentActivity extends AppCompatActivity
             List<String> empty = filterText.isEmpty()
                 ? KiluxWorkspaceGroups.withoutSessions(workspaces, workspacesOf(visible))
                 : java.util.Collections.emptyList();
+            java.util.Map<String, Long> activity = new java.util.HashMap<>();
+            for (KiluxClient.SessionRow row : visible) {
+                Long latest = activity.get(row.workspace);
+                if (latest == null || row.updatedAt > latest) activity.put(row.workspace, row.updatedAt);
+            }
+            java.util.List<String> ordered = KiluxWorkspaceGroups.order(workspaces, orderBy,
+                activity, KiluxWorkspaceStore.created(KiluxAgentActivity.this));
             java.util.LinkedHashMap<String, String> headerWorkspaces = new java.util.LinkedHashMap<>();
-            for (String workspace : KiluxWorkspaceGroups.pinnedFirst(workspaces, pinnedWorkspaces)) {
+            for (String workspace : KiluxWorkspaceGroups.pinnedFirst(ordered, pinnedWorkspaces)) {
                 String key = KiluxWorkspaceGroups.groupKey(workspace, groupBy);
                 if (headerWorkspaces.containsKey(key)) continue;
                 if (!groups.containsKey(key) && !empty.contains(workspace)) continue;

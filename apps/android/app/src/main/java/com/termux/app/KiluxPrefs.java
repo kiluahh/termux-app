@@ -40,6 +40,8 @@ final class KiluxPrefs {
     static final String WORKSPACES = "workspaces";
     /** 置顶的工作区：JSON 数组，顺序即置顶顺序。 */
     static final String WORKSPACE_PINS = "workspace_pins";
+    /** 工作区的加入时间：JSON 对象 path → 毫秒时间戳，供「按创建时间」排序。 */
+    static final String WORKSPACE_CREATED = "workspace_created";
 
     static final int FONT_MIN = 10;
     static final int FONT_MAX = 22;

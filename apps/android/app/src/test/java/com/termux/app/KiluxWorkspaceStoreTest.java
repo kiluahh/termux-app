@@ -73,6 +73,55 @@ public class KiluxWorkspaceStoreTest {
     }
 
     @Test
+    public void creation_time_is_recorded_only_once() {
+        KiluxWorkspaceStore.clear(context());
+        KiluxWorkspaceStore.add(context(), "/a");
+        long first = KiluxWorkspaceStore.created(context()).get("/a");
+        KiluxWorkspaceStore.add(context(), "/b");
+        assertEquals(Long.valueOf(first), KiluxWorkspaceStore.created(context()).get("/a"));
+        assertTrue(KiluxWorkspaceStore.created(context()).containsKey("/b"));
+    }
+
+    @Test
+    public void order_by_creation_time_follows_insertion() {
+        java.util.Map<String, Long> created = new java.util.HashMap<>();
+        created.put("/c", 3L);
+        created.put("/a", 1L);
+        created.put("/b", 2L);
+        assertEquals(Arrays.asList("/a", "/b", "/c"),
+            KiluxWorkspaceGroups.order(Arrays.asList("/c", "/a", "/b"),
+                KiluxViewOptionsMenu.ORDER_CREATED, java.util.Collections.emptyMap(), created));
+    }
+
+    @Test
+    public void order_by_name_is_alphabetical() {
+        assertEquals(Arrays.asList("/Alpha", "/beta"),
+            KiluxWorkspaceGroups.order(Arrays.asList("/beta", "/Alpha"),
+                KiluxViewOptionsMenu.ORDER_ALPHA, java.util.Collections.emptyMap(),
+                java.util.Collections.emptyMap()));
+    }
+
+    @Test
+    public void order_by_recent_activity_puts_the_newest_first() {
+        java.util.Map<String, Long> activity = new java.util.HashMap<>();
+        activity.put("/old", 10L);
+        activity.put("/new", 99L);
+        assertEquals(Arrays.asList("/new", "/old"),
+            KiluxWorkspaceGroups.order(Arrays.asList("/old", "/new"),
+                KiluxViewOptionsMenu.ORDER_UPDATED, activity, java.util.Collections.emptyMap()));
+    }
+
+    @Test
+    public void pinned_workspaces_stay_first_whatever_the_order() {
+        assertEquals(Arrays.asList("/pinned", "/alpha", "/beta"),
+            KiluxWorkspaceGroups.pinnedFirst(
+                KiluxWorkspaceGroups.order(Arrays.asList("/beta", "/alpha", "/pinned"),
+                    KiluxViewOptionsMenu.ORDER_ALPHA, java.util.Collections.emptyMap(),
+                    java.util.Collections.emptyMap()),
+                Collections.singletonList("/pinned")));
+    }
+
+    @Test
     public void empty_store_loads_as_empty_list() {
         KiluxWorkspaceStore.clear(context());
         assertTrue(KiluxWorkspaceStore.load(context()).isEmpty());

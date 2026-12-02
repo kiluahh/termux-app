@@ -54,10 +54,49 @@ final class KiluxWorkspaceStore {
 
     static void add(Context context, String workspace) {
         if (workspace == null || workspace.isEmpty()) return;
+        rememberCreated(context, workspace);
         List<String> workspaces = load(context);
         if (workspaces.contains(workspace)) return;
         workspaces.add(workspace);
         save(context, workspaces);
+    }
+
+    /** 工作区的加入时间：排序方式「按创建时间」用它。 */
+    static java.util.Map<String, Long> created(Context context) {
+        java.util.Map<String, Long> out = new java.util.LinkedHashMap<>();
+        try {
+            org.json.JSONObject object = new org.json.JSONObject(
+                KiluxPrefs.get(context, KiluxPrefs.WORKSPACE_CREATED, "{}"));
+            java.util.Iterator<String> keys = object.keys();
+            while (keys.hasNext()) {
+                String key = keys.next();
+                out.put(key, object.optLong(key, 0));
+            }
+        } catch (JSONException error) {
+            // 坏数据当空表处理，下次加入时会重新记时间。
+        }
+        return out;
+    }
+
+    /** 只在第一次见到这个工作区时记时间，重复添加不覆盖。 */
+    static void rememberCreated(Context context, String workspace) {
+        if (workspace == null || workspace.isEmpty()) return;
+        java.util.Map<String, Long> created = created(context);
+        if (created.containsKey(workspace)) return;
+        created.put(workspace, System.currentTimeMillis());
+        saveCreated(context, created);
+    }
+
+    private static void saveCreated(Context context, java.util.Map<String, Long> created) {
+        org.json.JSONObject object = new org.json.JSONObject();
+        try {
+            for (java.util.Map.Entry<String, Long> entry : created.entrySet()) {
+                object.put(entry.getKey(), entry.getValue());
+            }
+        } catch (JSONException error) {
+            return;
+        }
+        KiluxPrefs.put(context, KiluxPrefs.WORKSPACE_CREATED, object.toString());
     }
 
     static void remove(Context context, String workspace) {

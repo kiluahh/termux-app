@@ -41,6 +41,29 @@ final class KiluxWorkspaceGroups {
         return lastSegment(workspace);
     }
 
+    /**
+     * 按当前的排序方式给工作区排序：最近更新看会话的最新时间，创建时间看加入时间，
+     * 按名称按显示段名比。置顶另外处理，不参与这里的排序。
+     */
+    static List<String> order(List<String> workspaces, int orderBy,
+                              java.util.Map<String, Long> activity,
+                              java.util.Map<String, Long> created) {
+        List<String> out = new ArrayList<>(workspaces);
+        if (orderBy == KiluxViewOptionsMenu.ORDER_ALPHA) {
+            out.sort((left, right) -> lastSegment(left).compareToIgnoreCase(lastSegment(right)));
+            return out;
+        }
+        // 创建时间按先后排（早的在前），最近更新按新旧排（新的在前）。
+        if (orderBy == KiluxViewOptionsMenu.ORDER_CREATED) {
+            out.sort((left, right) -> Long.compare(
+                created.getOrDefault(left, 0L), created.getOrDefault(right, 0L)));
+            return out;
+        }
+        out.sort((left, right) -> Long.compare(
+            activity.getOrDefault(right, 0L), activity.getOrDefault(left, 0L)));
+        return out;
+    }
+
     /** 置顶的工作区排在最前，其余保持原来的顺序。 */
     static List<String> pinnedFirst(List<String> workspaces, List<String> pinned) {
         List<String> out = new ArrayList<>();
