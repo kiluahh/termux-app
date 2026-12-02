@@ -83,13 +83,13 @@ public class KiluxWorkspaceStoreTest {
     }
 
     @Test
-    public void order_by_creation_time_follows_insertion() {
+    public void order_by_creation_time_puts_the_newest_first() {
         java.util.Map<String, Long> created = new java.util.HashMap<>();
         created.put("/c", 3L);
         created.put("/a", 1L);
         created.put("/b", 2L);
-        assertEquals(Arrays.asList("/a", "/b", "/c"),
-            KiluxWorkspaceGroups.order(Arrays.asList("/c", "/a", "/b"),
+        assertEquals(Arrays.asList("/c", "/b", "/a"),
+            KiluxWorkspaceGroups.order(Arrays.asList("/a", "/b", "/c"),
                 KiluxViewOptionsMenu.ORDER_CREATED, java.util.Collections.emptyMap(), created));
     }
 

@@ -53,10 +53,10 @@ final class KiluxWorkspaceGroups {
             out.sort((left, right) -> lastSegment(left).compareToIgnoreCase(lastSegment(right)));
             return out;
         }
-        // 创建时间按先后排（早的在前），最近更新按新旧排（新的在前）。
+        // 创建时间和最近更新都是新的在上：后加进来的工作区排最前。
         if (orderBy == KiluxViewOptionsMenu.ORDER_CREATED) {
             out.sort((left, right) -> Long.compare(
-                created.getOrDefault(left, 0L), created.getOrDefault(right, 0L)));
+                created.getOrDefault(right, 0L), created.getOrDefault(left, 0L)));
             return out;
         }
         out.sort((left, right) -> Long.compare(
