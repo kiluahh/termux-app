@@ -552,7 +552,7 @@ final class TermuxInstaller {
 
             // Write wrapper: fixes package name for integrated termux-api.
             // 参数用数组逐个保存：拼成字符串再展开会按空白重新切分，把带空格的
-            // extra（比如 termux_input 的文本）拆碎。
+            // extra（比如文件路径）拆碎。
             String script =
                 "#!/data/data/com.termux/files/usr/bin/bash\n" +
                 "# " + AM_PATCH_MARKER.substring(2) + "\n" +

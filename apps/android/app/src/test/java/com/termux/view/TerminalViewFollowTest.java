@@ -16,8 +16,7 @@ import java.nio.charset.StandardCharsets;
 /**
  * 终端刷新的跟随行为：贴底时跟随新输出，上划阅读历史时不移动视口。
  *
- * <p>与 {@code KiluxScrollController} 的不变量一致：following 时贴底，
- * 非 following 时内容增长不得移动阅读位置。
+ * <p>不变量：跟随底部时贴底，非跟随时内容增长不得移动阅读位置。
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28)

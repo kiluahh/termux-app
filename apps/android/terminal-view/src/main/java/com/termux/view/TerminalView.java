@@ -460,7 +460,7 @@ public final class TerminalView extends View {
         int rowsInHistory = mEmulator.getScreen().getActiveTranscriptRows();
         if (mTopRow < -rowsInHistory) mTopRow = -rowsInHistory;
 
-        // 本次刷新让屏幕内容向上滚了多少行。参考聊天界面的跟随状态机：
+        // 本次刷新让屏幕内容向上滚了多少行。跟随状态机：
         // 贴底（mTopRow == 0）时新内容天然就是跟随的；用户上划看历史时，
         // 视口也要跟着上移同样的行数，才能钉住正在阅读的内容，而不是被拉回底部。
         int rowShift = mEmulator.getScrollCounter();
