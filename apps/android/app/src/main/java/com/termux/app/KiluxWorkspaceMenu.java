@@ -15,16 +15,16 @@ import android.widget.TextView;
 
 import com.termux.R;
 
-/** 工作区行的「⋯」菜单，照 DSH 的 workspace context menu：新会话 / 复制路径 / 重命名。 */
+/** 工作区行的「⋯」菜单，照 DSH 的 workspace context menu：复制路径 / 重命名 / 删除。 */
 final class KiluxWorkspaceMenu {
 
     interface OnPick {
         void onPick(int action);
     }
 
-    static final int ACTION_NEW = 0;
     static final int ACTION_COPY = 1;
     static final int ACTION_RENAME = 2;
+    static final int ACTION_DELETE = 3;
 
     private KiluxWorkspaceMenu() {
     }
@@ -46,12 +46,12 @@ final class KiluxWorkspaceMenu {
             if (popup[0] != null) popup[0].dismiss();
             onPick.onPick(action);
         };
-        addRow(context, card, "在此工作区新建会话", R.drawable.ic_dsh_chat_outline,
-            () -> pick.accept(ACTION_NEW));
         addRow(context, card, "复制工作区路径", R.drawable.ic_dsh_copy_outline,
-            () -> pick.accept(ACTION_COPY));
+            () -> pick.accept(ACTION_COPY), false);
         addRow(context, card, "重命名工作区", R.drawable.ic_dsh_edit,
-            () -> pick.accept(ACTION_RENAME));
+            () -> pick.accept(ACTION_RENAME), false);
+        addRow(context, card, "删除工作区", R.drawable.ic_dsh_trash,
+            () -> pick.accept(ACTION_DELETE), true);
 
         popup[0] = new PopupWindow(card, dp(context, 210), ViewGroup.LayoutParams.WRAP_CONTENT, true);
         popup[0].setOutsideTouchable(true);
@@ -67,7 +67,7 @@ final class KiluxWorkspaceMenu {
     }
 
     private static void addRow(Context context, LinearLayout card, String label, int iconRes,
-                               Runnable onPick) {
+                               Runnable onPick, boolean danger) {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -75,12 +75,13 @@ final class KiluxWorkspaceMenu {
 
         ImageView icon = new ImageView(context);
         icon.setImageResource(iconRes);
+        if (danger) icon.setColorFilter(context.getColor(R.color.kilux_error));
         row.addView(icon, new LinearLayout.LayoutParams(dp(context, 16), dp(context, 16)));
 
         TextView text = new TextView(context);
         text.setText(label);
         text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        text.setTextColor(context.getColor(R.color.kilux_text));
+        text.setTextColor(context.getColor(danger ? R.color.kilux_error : R.color.kilux_text));
         LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         textParams.leftMargin = dp(context, 10);

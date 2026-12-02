@@ -1084,6 +1084,28 @@ public class KiluxAgentActivity extends AppCompatActivity
         });
     }
 
+    /**
+     * 删除工作区：只从侧栏移除，不动磁盘上的目录。工作区不再跟着会话消失，
+     * 所以删除必须由用户手动触发；里面还有会话时先挡一下，免得会话没地方看。
+     */
+    private void deleteWorkspace(String workspace) {
+        if (workspace == null || workspace.isEmpty()) return;
+        if (sessionAdapter.hasSessionsIn(workspace)) {
+            toast("这个工作区还有会话，先删除或归档它们");
+            return;
+        }
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("删除工作区？")
+            .setMessage(workspace + "\n\n只从侧栏移除，不会删除磁盘上的目录。")
+            .setNegativeButton("取消", null)
+            .setPositiveButton("删除", (dialog, which) -> {
+                KiluxWorkspaceStore.remove(this, workspace);
+                if (workspace.equals(currentWorkspace)) currentWorkspace = "";
+                refreshSessions();
+            })
+            .show();
+    }
+
     private void copyWorkspacePath(String path) {
         android.content.ClipboardManager clipboard =
             (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
@@ -1154,12 +1176,21 @@ public class KiluxAgentActivity extends AppCompatActivity
                     }
                 }
                 sessionAdapter.submit(sessions.rows);
+                // 工作区列表持久化：有会话的和手动添加的都留着，只有用户手动删才消失。
+                java.util.List<String> workspaces = KiluxWorkspaceStore.load(KiluxAgentActivity.this);
+                if (!sessions.workspace.isEmpty() && !workspaces.contains(sessions.workspace)) {
+                    workspaces.add(sessions.workspace);
+                }
+                for (KiluxClient.SessionRow row : sessions.rows) {
+                    if (!row.workspace.isEmpty() && !workspaces.contains(row.workspace)) {
+                        workspaces.add(row.workspace);
+                    }
+                }
+                KiluxWorkspaceStore.save(KiluxAgentActivity.this, workspaces);
+                sessionAdapter.setWorkspaces(workspaces);
                 // 已有工作区集合：新会话 hero 只从这里选，不做文件系统浏览。
                 knownWorkspaces.clear();
-                if (!sessions.workspace.isEmpty()) knownWorkspaces.add(sessions.workspace);
-                for (KiluxClient.SessionRow row : sessions.rows) {
-                    if (!row.workspace.isEmpty()) knownWorkspaces.add(row.workspace);
-                }
+                knownWorkspaces.addAll(workspaces);
                 for (KiluxClient.SessionRow row : sessions.rows) {
                     if (row.id.equals(session) && !row.workspace.isEmpty()) {
                         currentWorkspace = row.workspace;
@@ -2113,10 +2144,11 @@ public class KiluxAgentActivity extends AppCompatActivity
      */
     private void adoptWorkspace(String path) {
         if (path == null || path.isEmpty()) return;
+        KiluxWorkspaceStore.add(this, path);
         currentWorkspace = path;
         knownWorkspaces.add(path);
         bindHeroWorkspace(path);
-        sessionAdapter.setPendingWorkspace(path);
+        sessionAdapter.setWorkspaces(KiluxWorkspaceStore.load(this));
     }
 
     /** 文件管理器回传的工作区路径；取消或没带路径时返回 null。 */
@@ -2268,7 +2300,8 @@ public class KiluxAgentActivity extends AppCompatActivity
         private final java.util.Set<String> collapsed = new java.util.HashSet<>();
         private final java.util.Map<String, Integer> manualOrder = new java.util.HashMap<>();
         private String current = "";
-        private String pendingWorkspace = "";
+        /** 侧栏要显示的工作区（含还没有会话的），由偏好里的列表驱动。 */
+        private final List<String> workspaces = new ArrayList<>();
         private String filterText = "";
         private int groupBy = KiluxViewOptionsMenu.GROUP_WORKSPACE;
         private int orderBy = KiluxViewOptionsMenu.ORDER_UPDATED;
@@ -2297,14 +2330,23 @@ public class KiluxAgentActivity extends AppCompatActivity
             notifyDataSetChanged();
         }
 
+        /** 这个工作区里是否还有会话（决定能不能删除工作区）。 */
+        boolean hasSessionsIn(String workspace) {
+            for (KiluxClient.SessionRow row : rows) {
+                if (workspace.equals(row.workspace)) return true;
+            }
+            return false;
+        }
+
         void setCurrent(String id) {
             current = id;
             notifyDataSetChanged();
         }
 
-        /** 刚通过文件管理器选中的工作区：还没有会话时也要在侧栏露一行。 */
-        void setPendingWorkspace(String workspace) {
-            pendingWorkspace = workspace == null ? "" : workspace;
+        /** 工作区列表：没有会话的工作区也要各占一行标题，直到用户手动删除。 */
+        void setWorkspaces(List<String> next) {
+            workspaces.clear();
+            if (next != null) workspaces.addAll(next);
             rebuild();
             notifyDataSetChanged();
         }
@@ -2393,14 +2435,17 @@ public class KiluxAgentActivity extends AppCompatActivity
             for (KiluxClient.SessionRow row : visible) {
                 groups.computeIfAbsent(groupKey(row), key -> new ArrayList<>()).add(row);
             }
-            List<String> keys = new ArrayList<>(groups.keySet());
-            // 刚选的工作区可能还没有会话（空会话被内核隐藏），补一行标题让它可见。
-            String pendingKey = "";
-            if (filterText.isEmpty()
-                && KiluxWorkspaceGroups.needsHeader(workspacesOf(rows), pendingWorkspace)) {
-                pendingKey = KiluxWorkspaceGroups.groupKey(pendingWorkspace, groupBy);
-                if (!keys.contains(pendingKey)) keys.add(pendingKey);
+            // 没有会话的工作区（空会话被内核隐藏）也要补一行标题，直到用户手动删除。
+            java.util.LinkedHashMap<String, String> emptyWorkspaces = new java.util.LinkedHashMap<>();
+            if (filterText.isEmpty()) {
+                for (String workspace : KiluxWorkspaceGroups.withoutSessions(workspaces, workspacesOf(rows))) {
+                    String key = KiluxWorkspaceGroups.groupKey(workspace, groupBy);
+                    if (groups.containsKey(key) || emptyWorkspaces.containsKey(key)) continue;
+                    emptyWorkspaces.put(key, workspace);
+                }
             }
+            List<String> keys = new ArrayList<>(groups.keySet());
+            keys.addAll(emptyWorkspaces.keySet());
             if (groupBy == KiluxViewOptionsMenu.GROUP_TREE) {
                 // 父目录排在子目录前，读起来才是树。
                 keys.sort(String::compareTo);
@@ -2408,10 +2453,10 @@ public class KiluxAgentActivity extends AppCompatActivity
             for (String key : keys) {
                 List<KiluxClient.SessionRow> members = groups.get(key);
                 if (members == null) {
-                    String label = labelFor(pendingWorkspace);
+                    String label = labelFor(emptyWorkspaces.get(key));
                     entries.add(new GroupHeader(key, label,
                         groupBy == KiluxViewOptionsMenu.GROUP_TREE ? treeDepth(label) : 0,
-                        pendingWorkspace));
+                        emptyWorkspaces.get(key)));
                     continue;
                 }
                 members.sort(this::compareRows);
@@ -2542,12 +2587,12 @@ public class KiluxAgentActivity extends AppCompatActivity
                     workspaceMenu.setOnClickListener(view -> KiluxWorkspaceMenu.show(
                         KiluxAgentActivity.this, workspaceMenu,
                         action -> {
-                            if (action == KiluxWorkspaceMenu.ACTION_NEW) {
-                                newSessionIn(header.workspace);
-                            } else if (action == KiluxWorkspaceMenu.ACTION_COPY) {
+                            if (action == KiluxWorkspaceMenu.ACTION_COPY) {
                                 copyWorkspacePath(header.workspace);
                             } else if (action == KiluxWorkspaceMenu.ACTION_RENAME) {
                                 renameWorkspace(header.workspace, header.label);
+                            } else if (action == KiluxWorkspaceMenu.ACTION_DELETE) {
+                                deleteWorkspace(header.workspace);
                             }
                         }));
                     workspaceNew.setOnClickListener(view -> newSessionIn(header.workspace));

@@ -62,6 +62,48 @@ public class KiluxMarkdownTest {
         assertEquals(0, out.getSpans(0, out.length(), ForegroundColorSpan.class).length);
     }
 
+    /** 正文里的网址按出现顺序收集，供末尾的引用卡片使用。 */
+    @Test
+    public void links_collects_bare_urls_in_order() {
+        java.util.List<String> links = KiluxMarkdown.links(
+            "先看 https://a.example.com/x 再看 https://b.example.com/y。");
+        assertEquals(java.util.Arrays.asList(
+            "https://a.example.com/x", "https://b.example.com/y"), links);
+    }
+
+    /** `[文字](链接)` 只收链接目标。 */
+    @Test
+    public void links_collects_markdown_link_targets() {
+        assertEquals(java.util.Collections.singletonList("https://example.com/doc"),
+            KiluxMarkdown.links("参考 [这篇文档](https://example.com/doc) 即可"));
+    }
+
+    /** 同一个网址多次出现只留一次，顺序按首次出现。 */
+    @Test
+    public void links_deduplicates() {
+        assertEquals(java.util.Collections.singletonList("https://example.com/a"),
+            KiluxMarkdown.links("https://example.com/a 和 [再次](https://example.com/a)"));
+    }
+
+    /** 代码块里的网址是示例，不算引用。 */
+    @Test
+    public void links_skips_fenced_code() {
+        assertEquals(java.util.Collections.singletonList("https://real.example.com"),
+            KiluxMarkdown.links("```\ncurl https://example.com/demo\n```\nhttps://real.example.com"));
+    }
+
+    /** 行内代码同理。 */
+    @Test
+    public void links_skips_inline_code() {
+        assertEquals(java.util.Collections.emptyList(), KiluxMarkdown.links("命令是 `curl https://example.com/demo`"));
+    }
+
+    /** 非 http(s) 链接目标不进引用列表。 */
+    @Test
+    public void links_ignores_non_http_targets() {
+        assertEquals(java.util.Collections.emptyList(), KiluxMarkdown.links("[写信](mailto:a@b.c)"));
+    }
+
     private static String onlyLink(Spanned text) {
         ForegroundColorSpan[] spans = text.getSpans(0, text.length(), ForegroundColorSpan.class);
         assertEquals(1, spans.length);

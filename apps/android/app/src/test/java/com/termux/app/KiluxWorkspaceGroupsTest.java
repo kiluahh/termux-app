@@ -1,15 +1,12 @@
 package com.termux.app;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.shared.termux.TermuxConstants;
 
 import org.junit.Test;
 
-import java.util.Arrays;
-import java.util.Collections;
 
 /**
  * 侧栏的工作区分组：新建的工作区还没有会话时，也要有一行分组标题，
@@ -41,23 +38,18 @@ public class KiluxWorkspaceGroupsTest {
     }
 
     @Test
-    public void pending_workspace_needs_a_header_when_no_session_has_it() {
-        assertTrue(KiluxWorkspaceGroups.needsHeader(
-            Collections.singletonList(HOME + "/kilux-workspace"),
-            HOME + "/kilux-workspace/novels"));
+    public void workspace_without_sessions_is_listed_for_a_header() {
+        assertEquals(java.util.Collections.singletonList(HOME + "/kilux-workspace/novels"),
+            KiluxWorkspaceGroups.withoutSessions(
+                java.util.Arrays.asList(HOME + "/kilux-workspace", HOME + "/kilux-workspace/novels"),
+                java.util.Collections.singletonList(HOME + "/kilux-workspace")));
     }
 
     @Test
-    public void pending_workspace_is_covered_once_a_session_lives_there() {
-        assertFalse(KiluxWorkspaceGroups.needsHeader(
-            Arrays.asList(HOME + "/kilux-workspace", HOME + "/kilux-workspace/novels"),
-            HOME + "/kilux-workspace/novels"));
-    }
-
-    @Test
-    public void no_pending_workspace_means_no_extra_header() {
-        assertFalse(KiluxWorkspaceGroups.needsHeader(
-            Collections.singletonList(HOME + "/kilux-workspace"), ""));
+    public void workspace_with_sessions_needs_no_header() {
+        assertTrue(KiluxWorkspaceGroups.withoutSessions(
+            java.util.Collections.singletonList(HOME + "/kilux-workspace"),
+            java.util.Collections.singletonList(HOME + "/kilux-workspace")).isEmpty());
     }
 
     @Test

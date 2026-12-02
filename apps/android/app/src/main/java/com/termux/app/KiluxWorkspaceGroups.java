@@ -2,6 +2,7 @@ package com.termux.app;
 
 import com.termux.shared.termux.TermuxConstants;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -40,12 +41,15 @@ final class KiluxWorkspaceGroups {
         return lastSegment(workspace);
     }
 
-    /** 侧栏还没有任何会话落在 {@code pendingWorkspace} 里时，要补一行分组标题。 */
-    static boolean needsHeader(List<String> sessionWorkspaces, String pendingWorkspace) {
-        if (pendingWorkspace == null || pendingWorkspace.isEmpty()) return false;
-        for (String workspace : sessionWorkspaces) {
-            if (pendingWorkspace.equals(workspace)) return false;
+    /** 侧栏里没有任何会话的工作区：它们各自要补一行分组标题，否则永远看不见。 */
+    static List<String> withoutSessions(List<String> workspaces, List<String> sessionWorkspaces) {
+        List<String> out = new ArrayList<>();
+        for (String workspace : workspaces) {
+            if (workspace == null || workspace.isEmpty()) continue;
+            if (sessionWorkspaces.contains(workspace)) continue;
+            if (out.contains(workspace)) continue;
+            out.add(workspace);
         }
-        return true;
+        return out;
     }
 }

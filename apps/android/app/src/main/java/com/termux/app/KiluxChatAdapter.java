@@ -570,6 +570,7 @@ final class KiluxChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                 // 流式期间只重画最后一块（新的增量只影响尾部），已完成的段落保持原 View；
                 // 否则每个 tick 解析并重建整条消息的 markdown，长回答会明显卡顿。
                 bindAssistantBlocks(blocks, item);
+                bindSources(root, item);
                 // 时间/复制/分支只挂在每轮最后一段正文上；复制的是整轮拼接后的正文。
                 View actions = root.findViewById(R.id.kilux_actions);
                 actions.setVisibility(item.showActions ? View.VISIBLE : View.GONE);
@@ -1020,6 +1021,23 @@ final class KiluxChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                 return text;
             }
         }
+    }
+
+    /**
+     * 正文引用的网址汇总。卡片只挂在每轮最后一段正文上（和复制按钮同一段），
+     * 统计的是整轮正文，所以中间被工具调用切开的段落里的网址也一并算上。
+     */
+    private void bindSources(View root, ChatItem item) {
+        View chip = root.findViewById(R.id.kilux_sources);
+        if (chip == null) return;
+        java.util.List<String> links = item.showActions
+            ? KiluxMarkdown.links(item.copyText)
+            : java.util.Collections.emptyList();
+        chip.setVisibility(links.isEmpty() ? View.GONE : View.VISIBLE);
+        if (links.isEmpty()) return;
+        TextView label = root.findViewById(R.id.kilux_sources_label);
+        label.setText(KiluxSources.label(links.size()));
+        chip.setOnClickListener(view -> KiluxSources.show(view.getContext(), links));
     }
 
     private TextView textView(String text) {

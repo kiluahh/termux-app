@@ -363,6 +363,67 @@ final class KiluxMarkdown {
         return out;
     }
 
+    /**
+     * 正文引用的网址，按首次出现排序并去重：裸网址 + `[文字](链接)` 的目标。
+     * 围栏代码块和行内代码里的网址是示例，不算引用。
+     */
+    static List<String> links(String markdown) {
+        List<String> out = new ArrayList<>();
+        String source = withoutFences(markdown);
+        int index = 0;
+        while (index < source.length()) {
+            int url = nextUrlStart(source, index);
+            int link = source.indexOf('[', index);
+            int tick = source.indexOf('`', index);
+            int next = minIndex(url, minIndex(link, tick));
+            if (next < 0) break;
+            if (next == tick) {
+                int close = source.indexOf('`', next + 1);
+                if (close < 0) break;
+                index = close + 1;
+                continue;
+            }
+            if (next == url) {
+                int end = urlEnd(source, next);
+                addLink(out, source.substring(next, end));
+                index = end;
+                continue;
+            }
+            int close = source.indexOf("](", next);
+            int end = close < 0 ? -1 : source.indexOf(')', close);
+            if (close < 0 || end < 0) {
+                index = next + 1;
+                continue;
+            }
+            addLink(out, source.substring(close + 2, end).trim());
+            index = end + 1;
+        }
+        return out;
+    }
+
+    /** 去掉围栏代码块，行号与换行保留，免得后面的定位错位。 */
+    private static String withoutFences(String markdown) {
+        StringBuilder out = new StringBuilder();
+        boolean inFence = false;
+        for (String line : markdown.split("\n", -1)) {
+            if (line.trim().startsWith("```")) {
+                inFence = !inFence;
+                out.append('\n');
+                continue;
+            }
+            if (!inFence) out.append(line);
+            out.append('\n');
+        }
+        return out.toString();
+    }
+
+    private static void addLink(List<String> out, String url) {
+        if (url == null || url.isEmpty()) return;
+        if (!url.startsWith("http://") && !url.startsWith("https://")) return;
+        if (out.contains(url)) return;
+        out.add(url);
+    }
+
     /** 裸网址（`http://` / `https://`）的起点；没有就返回 -1。 */
     private static int nextUrlStart(String source, int from) {
         return minIndex(source.indexOf("http://", from), source.indexOf("https://", from));

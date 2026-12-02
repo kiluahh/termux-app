@@ -13,6 +13,33 @@
         android:layout_height="wrap_content"
         android:orientation="vertical" />
 
+    <!-- 正文引用的网址汇总：点开列出链接，再点一行用浏览器打开。 -->
+    <LinearLayout
+        android:id="@+id/kilux_sources"
+        android:layout_width="wrap_content"
+        android:layout_height="28dp"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_chip"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/kilux_sources_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/kilux_text"
+            android:textSize="13sp" />
+
+        <ImageView
+            android:layout_width="12dp"
+            android:layout_height="12dp"
+            android:layout_marginStart="4dp"
+            android:src="@drawable/ic_dsh_chevron_right_outline" />
+    </LinearLayout>
+
     <LinearLayout
         android:id="@+id/kilux_actions"
         android:layout_width="wrap_content"

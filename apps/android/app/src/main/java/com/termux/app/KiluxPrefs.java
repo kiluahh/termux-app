@@ -38,6 +38,8 @@ final class KiluxPrefs {
     static final String SIDEBAR_MANUAL = "sidebar_manual_order";
     /** 工作区显示名别名：JSON 对象 path → name。 */
     static final String WORKSPACE_ALIASES = "workspace_aliases";
+    /** 侧栏的工作区列表：JSON 数组，手动添加、手动删除，不随会话消失。 */
+    static final String WORKSPACES = "workspaces";
 
     static final int FONT_MIN = 10;
     static final int FONT_MAX = 22;
