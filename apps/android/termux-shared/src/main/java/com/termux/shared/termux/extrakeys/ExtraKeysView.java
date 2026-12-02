@@ -7,7 +7,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.util.AttributeSet;
-import android.util.TypedValue;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -414,9 +413,6 @@ public final class ExtraKeysView extends GridLayout {
                 button.setTextColor(mButtonTextColor);
                 button.setAllCaps(mButtonTextAllCaps);
                 button.setPadding(0, 0, 0, 0);
-                // 辅助键盘用 dp 而不是 sp：终端字号按 px 绘制，不跟系统字体缩放，
-                // 两边一起跟随密度才能保持比例；12dp 比 Material 默认的 14sp 小一档。
-                button.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
 
                 button.setOnClickListener(view -> {
                     performExtraKeyButtonHapticFeedback(view, buttonInfo, button);
