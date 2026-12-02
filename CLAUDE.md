@@ -4,9 +4,7 @@ This file provides guidance to Claude Code when working in this repository.
 
 ## What This Project Is
 
-Kilux — a fork of Termux (Android terminal emulator + Linux environment), renamed and customized. Based on Termux 0.118.0. Merged with termux-api for full API support. Uses date-based versioning (YYYY.MM.DD.N).
-
-The launcher opens `TermuxActivity` directly. The app intentionally contains no AI chat UI and no local agent kernel. Claude Code is supported through the one-click installer in Settings, which runs it inside a normal terminal session.
+Termux — an Android terminal environment based on Termux 0.118.0, with a built-in file manager, editor and termux-api. The launcher opens `TermuxActivity` directly; the app intentionally contains no AI chat UI and no local agent kernel. Claude Code is supported through the one-click installer in Settings, which runs it inside a normal terminal session. Uses date-based versioning (YYYY.MM.DD.N).
 
 ## Build Commands
 
@@ -88,9 +86,9 @@ Five Gradle modules:
 
 ## Important Modifications Made
 
-- App name: **Kilux** (changed in `strings.xml` XML entities + `TermuxConstants.java`)
+- App name: **Termux** (`strings.xml` XML entities + `TermuxConstants.java`)
 - Added `BASED_ON` field in About page showing "Termux 0.118.0"
-- Added `KILUX_GITHUB_REPO_URL` constant for GitHub attribution
+- Repo URL: `https://github.com/kiluahh/termux-app`
 - Launcher goes straight to `TermuxActivity`; app icon is the original Termux `>_` icon
 - Top toolbar with hamburger menu opens session drawer
 - Terminal toolbar has 4 pages: custom keyboard (7×2 editable keys, leftmost) → extra keys → common symbols (14 symbol keys) → single-line text input; opens on the extra-keys page by default

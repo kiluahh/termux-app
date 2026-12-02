@@ -1,22 +1,22 @@
-# Kilux 系统权限汇总
+# Termux 系统权限汇总
 
-日期：2026-11-28
-对应版本：2026.11.28.34（Android 16 / API 36 模拟器实测）
+日期：2026-12-02
+对应版本：2026.12.02.10（Android 16 / API 36 模拟器实测）
 
 `targetSdkVersion=28`，所以运行时权限和 Android 13+ 的通知权限要分开处理。
 下面只列当前 Manifest 真正声明的权限，不把系统签名权限伪装成可授予。
 
-## 核心（新手引导第 2 步）
+## 核心
 
-| 权限 | 用途 | 引导中的处理 |
+| 权限 | 用途 | 处理方式 |
 |---|---|---|
 | `READ_EXTERNAL_STORAGE` / `WRITE_EXTERNAL_STORAGE` | Android 10 及以下的共享存储 | 运行时请求 |
-| `MANAGE_EXTERNAL_STORAGE` | Android 11+ 的共享存储、`~/storage`、ZIP 导出 | 跳“所有文件访问”系统页；实测授权后 `~/storage/downloads` 可写 |
-| `POST_NOTIFICATIONS` | Android 13+ 通知 | targetSdk 28 不能直接请求，跳应用通知设置；返回刷新状态 |
-| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | 降低后台内核被系统杀掉 | 系统对话框 |
-| `SYSTEM_ALERT_WINDOW` | 后台终端悬浮窗 | 系统设置页 |
+| `MANAGE_EXTERNAL_STORAGE` | Android 11+ 的共享存储、`~/storage`、ZIP 导出 | 跳“所有文件访问”系统页；授权后 `~/storage/downloads` 可写 |
+| `POST_NOTIFICATIONS` | Android 13+ 通知 | 首次创建通知时由系统提示 |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | 降低后台终端被系统杀掉 | 系统对话框 |
+| `SYSTEM_ALERT_WINDOW` | 后台终端悬浮窗、Claude Code 安装流程 | 系统设置页 |
 
-## 高级（新手引导第 3 步，可跳过）
+## Termux:API（按需请求）
 
 | 权限 | 用途 |
 |---|---|
@@ -30,7 +30,7 @@
 | `READ_SMS` / `SEND_SMS` | `termux-sms-list` / `termux-sms-send` |
 | `BODY_SENSORS` | `termux-sensor` 身体传感器 |
 
-## 特殊访问（新手引导第 3 步）
+## 特殊访问
 
 | 能力 | 权限/入口 |
 |---|---|
@@ -46,7 +46,7 @@
 `NFC`、`TRANSMIT_IR`、`SET_WALLPAPER`、`USE_BIOMETRIC`、`USE_FINGERPRINT`、
 `REQUEST_DELETE_PACKAGES`、`com.android.alarm.permission.SET_ALARM`。
 
-## 普通 App 无法授予（引导只说明）
+## 普通 App 无法授予
 
 | 权限 | 限制 |
 |---|---|
@@ -58,8 +58,6 @@
 
 ## 实测结论
 
-- 全新安装/清除引导标记后进入四步引导；完成或跳过密钥后进入主界面，第二次启动不再出现。
-- 核心权限逐项可授予；拒绝不崩溃；特殊页返回后刷新，滚动位置保留。
-- “全部允许”能连续触发相机、定位、麦克风、通话记录、通讯录、电话、短信、身体传感器对话框。
-- 所有文件访问授权后，实际 app 进程写 `/sdcard/Download` 成功。
-- 引导完成标记为 `done=true`；未填密钥时 `providers.json` 不出现 `apiKey`，日志没有测试密钥。
+- 首次启动直接进入终端；bootstrap 解压完成后出现 `$` 提示符。
+- 核心权限逐项可授予；拒绝不崩溃。
+- “所有文件访问”授权后，文件管理器可浏览 `/sdcard`，app 进程可写 `/sdcard/Download`。

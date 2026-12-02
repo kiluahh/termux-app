@@ -1,18 +1,20 @@
-# Kilux
+# Termux
 
-**Kilux** 是基于 [Termux](https://github.com/termux/termux-app) 0.118.0 的 Android 终端环境定制分支，合并了 `termux-api`，内置文件管理器、带行号的文本编辑器和 Claude Code 一键安装脚本。包管理、`pkg` 源与插件生态与原版 Termux 完全一致，可以继续 `pkg install` 任意软件包。
+这是基于 [Termux](https://github.com/termux/termux-app) 0.118.0 的 Android 终端环境定制分支，合并了 `termux-api`，内置文件管理器、带行号的文本编辑器和 Claude Code 一键安装脚本。包管理、`pkg` 源与插件生态与原版 Termux 完全一致，可以继续 `pkg install` 任意软件包。
 
-> 分支：`kilux-termux`　许可：GPLv3
+仓库地址：<https://github.com/kiluahh/termux-app>
+
+> 许可：GPLv3
 
 ## 下载
 
-[![最新版本](https://img.shields.io/github/v/release/kiluahh/kilux?style=flat-square&label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC)](https://github.com/kiluahh/kilux/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/kiluahh/kilux/total?style=flat-square&label=%E4%B8%8B%E8%BD%BD%E9%87%8F)](https://github.com/kiluahh/kilux/releases)
+[![最新版本](https://img.shields.io/github/v/release/kiluahh/termux-app?style=flat-square&label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC)](https://github.com/kiluahh/termux-app/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/kiluahh/termux-app/total?style=flat-square&label=%E4%B8%8B%E8%BD%BD%E9%87%8F)](https://github.com/kiluahh/termux-app/releases)
 [![License](https://img.shields.io/badge/license-GPLv3-blue?style=flat-square)](apps/android/LICENSE.md)
 
-**安装包在 [Releases](https://github.com/kiluahh/kilux/releases/latest)**，下载 `termux-app_apt-android-7-release_universal.apk` 直接安装即可（通用包，含 arm64-v8a / armeabi-v7a / x86 / x86_64 四种架构，无需 root）。
+**安装包在 [Releases](https://github.com/kiluahh/termux-app/releases/latest)**，下载 `termux-app_apt-android-7-release_universal.apk` 直接安装即可（通用包，含 arm64-v8a / armeabi-v7a / x86 / x86_64 四种架构，无需 root）。
 
-- 包名 `com.termux`，应用名 **Kilux**，最低 Android 5.0（API 21）
+- 包名 `com.termux`，应用名 **Termux**，最低 Android 5.0（API 21）
 - 与原版 Termux / F-Droid 版包名相同但**签名不同**，两者不能共存，也无法覆盖安装；需要保留原版数据请先备份
 - 首次启动会联网解压 bootstrap，装好后即可 `pkg install` 任意软件包
 - 同一签名的新版本可直接覆盖升级

@@ -399,7 +399,7 @@ final class TermuxInstaller {
         }
 
         File motdFile = new File(TERMUX_PREFIX_DIR_PATH + "/etc/motd");
-        String motdContent = "Welcome to Kilux! This is a special Termux version based on Termux 0.118.0. \n\n"
+        String motdContent = "Welcome to Termux! This is a special Termux version based on Termux 0.118.0. \n\n"
             + "Docs:       https://termux.dev/docs\n"
             + "Donate:     https://termux.dev/donate\n"
             + "Community:  https://termux.dev/community\n\n"
@@ -412,7 +412,7 @@ final class TermuxInstaller {
             + " - X11:     pkg install x11-repo\n\n"
             + "For fixing any repository issues,\n"
             + "try 'termux-change-repo' command.\n\n"
-            + "Report issues at https://termux.dev/issues or https://github.com/kiluahh/kilux\n"
+            + "Report issues at https://termux.dev/issues or https://github.com/kiluahh/termux-app/issues\n"
             + "\n"
             + "Type 'exit' or Ctrl+D to end the current session.\n";
         try {

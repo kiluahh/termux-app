@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 三条横线的菜单图标。终端顶栏是深色（#252526），所以本体用白色；
-     Kilux 对话页引用时用 app:tint 跟主题文字色。 -->
+     由界面按主题文字色 app:tint。 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"

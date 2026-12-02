@@ -1,6 +1,6 @@
-# Kilux 文档索引
+# Termux 文档索引
 
-Kilux 是一个 Android 终端环境：基于 Termux 0.118.0，合并 `termux-api`，内置文件管理器、
+Termux 是一个 Android 终端环境：基于 Termux 0.118.0，合并 `termux-api`，内置文件管理器、
 带行号的文本编辑器和 Claude Code 一键安装脚本。桌面启动器直接进入终端。
 
 ## 使用与构建

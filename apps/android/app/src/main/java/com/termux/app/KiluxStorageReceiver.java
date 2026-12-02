@@ -8,7 +8,7 @@ import android.os.Build;
 /**
  * Receives the {@code com.termux.app.reload_style} broadcast that
  * {@code termux-setup-storage} sends. TermuxActivity only listens while the
- * terminal is visible; the agent can run the same command from Kilux, so this
+ * terminal is visible; the same command can be run from Termux, so this
  * receiver launches the permission/symlink activity instead.
  */
 public class KiluxStorageReceiver extends BroadcastReceiver {
