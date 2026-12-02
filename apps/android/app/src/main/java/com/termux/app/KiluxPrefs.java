@@ -34,12 +34,12 @@ final class KiluxPrefs {
     static final String SIDEBAR_ORDER = "sidebar_order";
     /** 侧栏归档筛选：0 隐藏 / 1 全部 / 2 仅归档（DSH 的 archivedFilter）。 */
     static final String SIDEBAR_ARCHIVED = "sidebar_archived";
-    /** 手动排序的会话 id 顺序，逗号分隔。 */
-    static final String SIDEBAR_MANUAL = "sidebar_manual_order";
     /** 工作区显示名别名：JSON 对象 path → name。 */
     static final String WORKSPACE_ALIASES = "workspace_aliases";
     /** 侧栏的工作区列表：JSON 数组，手动添加、手动删除，不随会话消失。 */
     static final String WORKSPACES = "workspaces";
+    /** 置顶的工作区：JSON 数组，顺序即置顶顺序。 */
+    static final String WORKSPACE_PINS = "workspace_pins";
 
     static final int FONT_MIN = 10;
     static final int FONT_MAX = 22;

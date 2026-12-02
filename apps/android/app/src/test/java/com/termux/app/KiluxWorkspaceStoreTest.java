@@ -48,6 +48,31 @@ public class KiluxWorkspaceStoreTest {
     }
 
     @Test
+    public void pinned_workspaces_come_first_in_pin_order() {
+        KiluxWorkspaceStore.pin(context(), "/b");
+        KiluxWorkspaceStore.pin(context(), "/c");
+        assertEquals(Arrays.asList("/b", "/c"), KiluxWorkspaceStore.pinned(context()));
+        assertEquals(Arrays.asList("/b", "/c", "/a"),
+            KiluxWorkspaceGroups.pinnedFirst(Arrays.asList("/a", "/b", "/c"),
+                KiluxWorkspaceStore.pinned(context())));
+    }
+
+    @Test
+    public void unpinning_restores_plain_order() {
+        KiluxWorkspaceStore.pin(context(), "/b");
+        KiluxWorkspaceStore.unpin(context(), "/b");
+        assertTrue(KiluxWorkspaceStore.pinned(context()).isEmpty());
+    }
+
+    @Test
+    public void removing_a_workspace_also_clears_its_pin() {
+        KiluxWorkspaceStore.save(context(), Arrays.asList("/a", "/b"));
+        KiluxWorkspaceStore.pin(context(), "/b");
+        KiluxWorkspaceStore.remove(context(), "/b");
+        assertTrue(KiluxWorkspaceStore.pinned(context()).isEmpty());
+    }
+
+    @Test
     public void empty_store_loads_as_empty_list() {
         KiluxWorkspaceStore.clear(context());
         assertTrue(KiluxWorkspaceStore.load(context()).isEmpty());

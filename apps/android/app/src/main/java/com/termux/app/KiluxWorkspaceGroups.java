@@ -41,6 +41,18 @@ final class KiluxWorkspaceGroups {
         return lastSegment(workspace);
     }
 
+    /** 置顶的工作区排在最前，其余保持原来的顺序。 */
+    static List<String> pinnedFirst(List<String> workspaces, List<String> pinned) {
+        List<String> out = new ArrayList<>();
+        for (String workspace : pinned) {
+            if (workspaces.contains(workspace) && !out.contains(workspace)) out.add(workspace);
+        }
+        for (String workspace : workspaces) {
+            if (workspace != null && !out.contains(workspace)) out.add(workspace);
+        }
+        return out;
+    }
+
     /** 侧栏里没有任何会话的工作区：它们各自要补一行分组标题，否则永远看不见。 */
     static List<String> withoutSessions(List<String> workspaces, List<String> sessionWorkspaces) {
         List<String> out = new ArrayList<>();

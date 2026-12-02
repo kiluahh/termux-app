@@ -375,31 +375,12 @@ public class KiluxAgentActivity extends AppCompatActivity
         sidebarGroup = readIntPref(KiluxPrefs.SIDEBAR_GROUP, KiluxViewOptionsMenu.GROUP_WORKSPACE);
         sidebarOrder = readIntPref(KiluxPrefs.SIDEBAR_ORDER, KiluxViewOptionsMenu.ORDER_UPDATED);
         sidebarArchive = readIntPref(KiluxPrefs.SIDEBAR_ARCHIVED, KiluxViewOptionsMenu.ARCHIVE_HIDE);
-        sessionAdapter.setManualOrder(KiluxPrefs.get(this, KiluxPrefs.SIDEBAR_MANUAL, ""));
+        // 拖拽排序已移除；旧的「手动排序」偏好统一落到「最近更新」。
+        if (sidebarOrder != KiluxViewOptionsMenu.ORDER_UPDATED) {
+            sidebarOrder = KiluxViewOptionsMenu.ORDER_UPDATED;
+        }
         sessionAdapter.setViewOptions(sidebarGroup, sidebarOrder, sidebarArchive);
         sessions.setAdapter(sessionAdapter);
-        // 手动排序时支持长按拖动；其它排序模式下长按仍是会话菜单。
-        new androidx.recyclerview.widget.ItemTouchHelper(
-            new androidx.recyclerview.widget.ItemTouchHelper.SimpleCallback(
-                androidx.recyclerview.widget.ItemTouchHelper.UP
-                    | androidx.recyclerview.widget.ItemTouchHelper.DOWN, 0) {
-                @Override
-                public boolean isLongPressDragEnabled() {
-                    return sidebarOrder == KiluxViewOptionsMenu.ORDER_MANUAL;
-                }
-
-                @Override
-                public boolean onMove(RecyclerView recycler, RecyclerView.ViewHolder holder,
-                                      RecyclerView.ViewHolder target) {
-                    return sessionAdapter.moveRow(holder.getAdapterPosition(),
-                        target.getAdapterPosition());
-                }
-
-                @Override
-                public void onSwiped(RecyclerView.ViewHolder holder, int direction) {
-                }
-            }).attachToRecyclerView(sessions);
-
         tintSystemBars();
         TermuxInstaller.setupBootstrapIfNeeded(this, this::startAgent);
         kernelWatch.postDelayed(kernelWatchdog, 5_000);
@@ -1033,10 +1014,6 @@ public class KiluxAgentActivity extends AppCompatActivity
             case "group-flat":
                 sidebarGroup = KiluxViewOptionsMenu.GROUP_FLAT;
                 break;
-            case "order-manual":
-                sidebarOrder = KiluxViewOptionsMenu.ORDER_MANUAL;
-                toast("长按会话行拖动排序");
-                break;
             case "order-updated":
                 sidebarOrder = KiluxViewOptionsMenu.ORDER_UPDATED;
                 break;
@@ -1082,6 +1059,17 @@ public class KiluxAgentActivity extends AppCompatActivity
                 toast("建会话失败：" + message);
             }
         });
+    }
+
+    /** 工作区置顶 / 取消置顶：置顶的排在最前。 */
+    private void toggleWorkspacePin(String workspace) {
+        if (workspace == null || workspace.isEmpty()) return;
+        if (KiluxWorkspaceStore.pinned(this).contains(workspace)) {
+            KiluxWorkspaceStore.unpin(this, workspace);
+        } else {
+            KiluxWorkspaceStore.pin(this, workspace);
+        }
+        sessionAdapter.setPinnedWorkspaces(KiluxWorkspaceStore.pinned(this));
     }
 
     /**
@@ -1188,6 +1176,7 @@ public class KiluxAgentActivity extends AppCompatActivity
                 }
                 KiluxWorkspaceStore.save(KiluxAgentActivity.this, workspaces);
                 sessionAdapter.setWorkspaces(workspaces);
+                sessionAdapter.setPinnedWorkspaces(KiluxWorkspaceStore.pinned(KiluxAgentActivity.this));
                 // 已有工作区集合：新会话 hero 只从这里选，不做文件系统浏览。
                 knownWorkspaces.clear();
                 knownWorkspaces.addAll(workspaces);
@@ -2298,10 +2287,11 @@ public class KiluxAgentActivity extends AppCompatActivity
         private final List<Object> entries = new ArrayList<>();
         private final List<KiluxClient.SessionRow> rows = new ArrayList<>();
         private final java.util.Set<String> collapsed = new java.util.HashSet<>();
-        private final java.util.Map<String, Integer> manualOrder = new java.util.HashMap<>();
         private String current = "";
         /** 侧栏要显示的工作区（含还没有会话的），由偏好里的列表驱动。 */
         private final List<String> workspaces = new ArrayList<>();
+        /** 置顶的工作区，顺序即置顶顺序。 */
+        private final List<String> pinnedWorkspaces = new ArrayList<>();
         private String filterText = "";
         private int groupBy = KiluxViewOptionsMenu.GROUP_WORKSPACE;
         private int orderBy = KiluxViewOptionsMenu.ORDER_UPDATED;
@@ -2351,6 +2341,14 @@ public class KiluxAgentActivity extends AppCompatActivity
             notifyDataSetChanged();
         }
 
+        /** 置顶的工作区排在最前。 */
+        void setPinnedWorkspaces(List<String> next) {
+            pinnedWorkspaces.clear();
+            if (next != null) pinnedWorkspaces.addAll(next);
+            rebuild();
+            notifyDataSetChanged();
+        }
+
         void filter(String needle) {
             filterText = needle;
             rebuild();
@@ -2364,17 +2362,6 @@ public class KiluxAgentActivity extends AppCompatActivity
             this.archivedFilter = archivedFilter;
             rebuild();
             notifyDataSetChanged();
-        }
-
-        /** 手动排序：逗号分隔的会话 id，按出现顺序排。 */
-        void setManualOrder(String csv) {
-            manualOrder.clear();
-            if (csv == null || csv.isEmpty()) return;
-            String[] ids = csv.split(",");
-            for (int index = 0; index < ids.length; index += 1) {
-                String id = ids[index].trim();
-                if (!id.isEmpty()) manualOrder.put(id, index);
-            }
         }
 
         private String groupKey(KiluxClient.SessionRow row) {
@@ -2398,11 +2385,6 @@ public class KiluxAgentActivity extends AppCompatActivity
         /** 置顶优先；手动排序按记录的顺序，其余按最近更新。 */
         private int compareRows(KiluxClient.SessionRow left, KiluxClient.SessionRow right) {
             if (left.pinned != right.pinned) return left.pinned ? -1 : 1;
-            if (orderBy == KiluxViewOptionsMenu.ORDER_MANUAL) {
-                int leftIndex = manualOrder.getOrDefault(left.id, Integer.MAX_VALUE);
-                int rightIndex = manualOrder.getOrDefault(right.id, Integer.MAX_VALUE);
-                if (leftIndex != rightIndex) return Integer.compare(leftIndex, rightIndex);
-            }
             return Long.compare(right.updatedAt, left.updatedAt);
         }
 
@@ -2435,17 +2417,25 @@ public class KiluxAgentActivity extends AppCompatActivity
             for (KiluxClient.SessionRow row : visible) {
                 groups.computeIfAbsent(groupKey(row), key -> new ArrayList<>()).add(row);
             }
-            // 没有会话的工作区（空会话被内核隐藏）也要补一行标题，直到用户手动删除。
-            java.util.LinkedHashMap<String, String> emptyWorkspaces = new java.util.LinkedHashMap<>();
-            if (filterText.isEmpty()) {
-                for (String workspace : KiluxWorkspaceGroups.withoutSessions(workspaces, workspacesOf(rows))) {
-                    String key = KiluxWorkspaceGroups.groupKey(workspace, groupBy);
-                    if (groups.containsKey(key) || emptyWorkspaces.containsKey(key)) continue;
-                    emptyWorkspaces.put(key, workspace);
-                }
+            // 分组顺序：置顶的工作区在前，其余按工作区列表的顺序。
+            // 没有「可见」会话的工作区也要补一行标题（这里看 visible 而不是全部 rows：
+            // 归档只是把会话藏起来，不等于删掉工作区）。
+            List<String> empty = filterText.isEmpty()
+                ? KiluxWorkspaceGroups.withoutSessions(workspaces, workspacesOf(visible))
+                : java.util.Collections.emptyList();
+            java.util.LinkedHashMap<String, String> headerWorkspaces = new java.util.LinkedHashMap<>();
+            for (String workspace : KiluxWorkspaceGroups.pinnedFirst(workspaces, pinnedWorkspaces)) {
+                String key = KiluxWorkspaceGroups.groupKey(workspace, groupBy);
+                if (headerWorkspaces.containsKey(key)) continue;
+                if (!groups.containsKey(key) && !empty.contains(workspace)) continue;
+                headerWorkspaces.put(key, workspace);
             }
-            List<String> keys = new ArrayList<>(groups.keySet());
-            keys.addAll(emptyWorkspaces.keySet());
+            // 会话里有、但工作区列表里没有的（旧数据）也别丢，按原来的顺序接在后面。
+            for (String key : groups.keySet()) {
+                if (headerWorkspaces.containsKey(key)) continue;
+                headerWorkspaces.put(key, groups.get(key).get(0).workspace);
+            }
+            List<String> keys = new ArrayList<>(headerWorkspaces.keySet());
             if (groupBy == KiluxViewOptionsMenu.GROUP_TREE) {
                 // 父目录排在子目录前，读起来才是树。
                 keys.sort(String::compareTo);
@@ -2453,10 +2443,10 @@ public class KiluxAgentActivity extends AppCompatActivity
             for (String key : keys) {
                 List<KiluxClient.SessionRow> members = groups.get(key);
                 if (members == null) {
-                    String label = labelFor(emptyWorkspaces.get(key));
+                    String label = labelFor(headerWorkspaces.get(key));
                     entries.add(new GroupHeader(key, label,
                         groupBy == KiluxViewOptionsMenu.GROUP_TREE ? treeDepth(label) : 0,
-                        emptyWorkspaces.get(key)));
+                        headerWorkspaces.get(key)));
                     continue;
                 }
                 members.sort(this::compareRows);
@@ -2487,46 +2477,6 @@ public class KiluxAgentActivity extends AppCompatActivity
                 : KiluxWorkspaceGroups.lastSegment(workspace);
             String alias = workspaceAlias(workspace);
             return groupBy == KiluxViewOptionsMenu.GROUP_TREE || alias.isEmpty() ? base : alias;
-        }
-
-        /** 拖动换位：只允许同一分组、同一置顶段内的会话互换，并记住新顺序。 */
-        boolean moveRow(int from, int to) {
-            if (from < 0 || to < 0 || from >= entries.size() || to >= entries.size()) return false;
-            if (from == to) return true;
-            Object source = entries.get(from);
-            Object target = entries.get(to);
-            if (!(source instanceof KiluxClient.SessionRow)
-                || !(target instanceof KiluxClient.SessionRow)) return false;
-            KiluxClient.SessionRow left = (KiluxClient.SessionRow) source;
-            KiluxClient.SessionRow right = (KiluxClient.SessionRow) target;
-            if (left.pinned != right.pinned) return false;
-            String key = groupKey(left);
-            if (!key.equals(groupKey(right))) return false;
-            entries.add(to, entries.remove(from));
-            int index = 0;
-            for (Object entry : entries) {
-                if (!(entry instanceof KiluxClient.SessionRow)) continue;
-                KiluxClient.SessionRow row = (KiluxClient.SessionRow) entry;
-                if (key.equals(groupKey(row))) manualOrder.put(row.id, index++);
-            }
-            persistManualOrder();
-            notifyItemMoved(from, to);
-            return true;
-        }
-
-        /** 把手动顺序写回偏好：按当前顺序排好的会话 id 列表。 */
-        private void persistManualOrder() {
-            List<KiluxClient.SessionRow> ordered = new ArrayList<>(rows);
-            ordered.sort((left, right) -> Integer.compare(
-                manualOrder.getOrDefault(left.id, Integer.MAX_VALUE),
-                manualOrder.getOrDefault(right.id, Integer.MAX_VALUE)));
-            StringBuilder csv = new StringBuilder();
-            for (KiluxClient.SessionRow row : ordered) {
-                if (!manualOrder.containsKey(row.id)) continue;
-                if (csv.length() > 0) csv.append(',');
-                csv.append(row.id);
-            }
-            KiluxPrefs.put(KiluxAgentActivity.this, KiluxPrefs.SIDEBAR_MANUAL, csv.toString());
         }
 
         private int dp(float value) {
@@ -2586,8 +2536,12 @@ public class KiluxAgentActivity extends AppCompatActivity
                         .setColorFilter(getColor(R.color.kilux_secondary));
                     workspaceMenu.setOnClickListener(view -> KiluxWorkspaceMenu.show(
                         KiluxAgentActivity.this, workspaceMenu,
+                        KiluxWorkspaceStore.pinned(KiluxAgentActivity.this)
+                            .contains(header.workspace),
                         action -> {
-                            if (action == KiluxWorkspaceMenu.ACTION_COPY) {
+                            if (action == KiluxWorkspaceMenu.ACTION_PIN) {
+                                toggleWorkspacePin(header.workspace);
+                            } else if (action == KiluxWorkspaceMenu.ACTION_COPY) {
                                 copyWorkspacePath(header.workspace);
                             } else if (action == KiluxWorkspaceMenu.ACTION_RENAME) {
                                 renameWorkspace(header.workspace, header.label);
@@ -2652,18 +2606,12 @@ public class KiluxAgentActivity extends AppCompatActivity
                 drawerLayout.closeDrawers();
                 openSession(row.id, row.title);
             });
-            if (orderBy == KiluxViewOptionsMenu.ORDER_MANUAL) {
-                // 手动排序模式下长按用于拖动换位，不再弹会话菜单。
-                root.setOnLongClickListener(null);
-                root.setLongClickable(false);
-            } else {
-                root.setLongClickable(true);
-                root.setOnLongClickListener(view -> {
-                    KiluxSessionMenu.show(KiluxAgentActivity.this, root, row.pinned, row.archived,
-                        action -> onSessionAction(row, action));
-                    return true;
-                });
-            }
+            root.setLongClickable(true);
+            root.setOnLongClickListener(view -> {
+                KiluxSessionMenu.show(KiluxAgentActivity.this, root, row.pinned, row.archived,
+                    action -> onSessionAction(row, action));
+                return true;
+            });
         }
     }
 }

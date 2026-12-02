@@ -15,13 +15,14 @@ import android.widget.TextView;
 
 import com.termux.R;
 
-/** 工作区行的「⋯」菜单，照 DSH 的 workspace context menu：复制路径 / 重命名 / 删除。 */
+/** 工作区行的「⋯」菜单，照 DSH 的 workspace context menu：置顶 / 复制路径 / 重命名 / 删除。 */
 final class KiluxWorkspaceMenu {
 
     interface OnPick {
         void onPick(int action);
     }
 
+    static final int ACTION_PIN = 0;
     static final int ACTION_COPY = 1;
     static final int ACTION_RENAME = 2;
     static final int ACTION_DELETE = 3;
@@ -29,7 +30,7 @@ final class KiluxWorkspaceMenu {
     private KiluxWorkspaceMenu() {
     }
 
-    static void show(Context context, View anchor, OnPick onPick) {
+    static void show(Context context, View anchor, boolean pinned, OnPick onPick) {
         LinearLayout card = new LinearLayout(context);
         card.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(context, 6);
@@ -46,6 +47,9 @@ final class KiluxWorkspaceMenu {
             if (popup[0] != null) popup[0].dismiss();
             onPick.onPick(action);
         };
+        addRow(context, card, pinned ? "取消置顶" : "置顶工作区",
+            pinned ? R.drawable.ic_dsh_pin_fill : R.drawable.ic_dsh_pin_outline,
+            () -> pick.accept(ACTION_PIN), false);
         addRow(context, card, "复制工作区路径", R.drawable.ic_dsh_copy_outline,
             () -> pick.accept(ACTION_COPY), false);
         addRow(context, card, "重命名工作区", R.drawable.ic_dsh_edit,
