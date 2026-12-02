@@ -70,7 +70,7 @@ public class KiluxAgentActivity extends AppCompatActivity
     private String lastCollapseMode;
     private final android.os.Handler kernelWatch =
         new android.os.Handler(android.os.Looper.getMainLooper());
-    private static final int REQUEST_WORKSPACE_TREE = 4711;
+    private static final int REQUEST_PICK_WORKSPACE = 4711;
     private LinearLayout permissionChip;
     private TextView permissionLabel;
     private ImageView permissionIcon;
@@ -1072,6 +1072,7 @@ public class KiluxAgentActivity extends AppCompatActivity
         client.createSession(workspace, new KiluxClient.Callback<String>() {
             @Override
             public void onResult(String id) {
+                adoptWorkspace(workspace);
                 openSession(id, "新会话");
                 refreshSessions();
             }
@@ -1633,25 +1634,13 @@ public class KiluxAgentActivity extends AppCompatActivity
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQUEST_WORKSPACE_TREE) {
-            if (resultCode == RESULT_OK && data != null) {
-                android.net.Uri uri = data.getData();
-                String path = treeUriPath(uri);
-                if (path == null) {
-                    toast("这个文件管理器返回的目录无法转为本机路径");
+        if (requestCode == REQUEST_PICK_WORKSPACE) {
+            String path = pickedWorkspace(resultCode, data);
+            if (path != null) {
+                if (!new java.io.File(path).isDirectory()) {
+                    toast("目录不存在：" + path);
                 } else {
-                    try {
-                        getContentResolver().takePersistableUriPermission(
-                            uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                                | android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-                    } catch (Exception ignored) {
-                        // 有些 provider 不支持持久授权；不影响本次创建。
-                    }
-                    if (!new java.io.File(path).isDirectory()) {
-                        toast("目录不存在：" + path);
-                    } else {
-                        createSessionIn(path);
-                    }
+                    createSessionIn(path);
                 }
             }
             return;
@@ -2103,48 +2092,46 @@ public class KiluxAgentActivity extends AppCompatActivity
         }
     }
 
-    /** 侧栏「添加工作区」：用系统文件管理器选目录（SAF），选完在该目录开新会话。 */
+    /**
+     * 侧栏「添加工作区」：用自带的文件管理器选目录，选完在该目录开新会话。
+     * 不走系统 SAF 选择器——各家的文件管理器对子目录的回报不一致，回传的 docId
+     * 还得倒推成绝对路径；自己的文件管理器直接给 {@code File.getAbsolutePath()}。
+     */
     private void pickWorkspaceFolder() {
         android.content.Intent intent = new android.content.Intent(
-            android.content.Intent.ACTION_OPEN_DOCUMENT_TREE);
-        intent.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-            | android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-            | android.content.Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-        try {
-            startActivityForResult(intent, REQUEST_WORKSPACE_TREE);
-        } catch (android.content.ActivityNotFoundException error) {
-            toast("没有可用的文件管理器");
+            this, FileManagerActivity.class);
+        intent.putExtra(FileManagerActivity.EXTRA_PICK_DIR, true);
+        if (!currentWorkspace.isEmpty()) {
+            intent.putExtra(FileManagerActivity.EXTRA_START_DIR, currentWorkspace);
         }
+        startActivityForResult(intent, REQUEST_PICK_WORKSPACE);
     }
 
-    /** SAF tree URI -> 内核能用的绝对路径；Termux 自己的 DocumentsProvider 直接暴露绝对路径。 */
-    private static String treeUriPath(android.net.Uri uri) {
-        if (uri == null) return null;
-        String docId;
-        try {
-            docId = android.provider.DocumentsContract.getTreeDocumentId(uri);
-        } catch (Exception error) {
-            return null;
-        }
-        if (docId == null || docId.isEmpty()) return null;
-        if (docId.startsWith("/")) return docId;
-        if (docId.startsWith("raw:")) return docId.substring(4);
-        if (docId.startsWith("primary:")) {
-            return android.os.Environment.getExternalStorageDirectory()
-                + "/" + docId.substring("primary:".length());
-        }
-        if (docId.startsWith("home:")) {
-            return android.os.Environment.getExternalStoragePublicDirectory(
-                android.os.Environment.DIRECTORY_DOCUMENTS)
-                + "/" + docId.substring("home:".length());
-        }
-        return null;
+    /**
+     * 切到新工作区。新会话是空壳（内核不列空会话），所以这里先把标签和侧栏分组
+     * 就地改掉：否则选完目录看起来什么都没发生。
+     */
+    private void adoptWorkspace(String path) {
+        if (path == null || path.isEmpty()) return;
+        currentWorkspace = path;
+        knownWorkspaces.add(path);
+        bindHeroWorkspace(path);
+        sessionAdapter.setPendingWorkspace(path);
+    }
+
+    /** 文件管理器回传的工作区路径；取消或没带路径时返回 null。 */
+    static String pickedWorkspace(int resultCode, android.content.Intent data) {
+        if (resultCode != RESULT_OK || data == null) return null;
+        String path = data.getStringExtra(FileManagerActivity.EXTRA_PICKED_PATH);
+        if (path == null || path.isEmpty()) return null;
+        return path;
     }
 
     private void createSessionIn(String path) {
         client.createSession(path, new KiluxClient.Callback<String>() {
             @Override
             public void onResult(String id) {
+                adoptWorkspace(path);
                 drawerLayout.closeDrawers();
                 openSession(id, "新会话");
                 refreshSessions();
@@ -2153,38 +2140,6 @@ public class KiluxAgentActivity extends AppCompatActivity
             @Override
             public void onError(String message) {
                 toast("建会话失败：" + message);
-            }
-        });
-    }
-
-    /** 旧的工作区目录选择器（工作区胶囊仍用它）。 */
-    private void showDirPicker(String path) {
-        client.listDirs(path, new KiluxClient.Callback<KiluxClient.DirListing>() {
-            @Override
-            public void onResult(KiluxClient.DirListing listing) {
-                java.util.List<String> labels = new ArrayList<>();
-                java.util.List<String> paths = new ArrayList<>();
-                if (!listing.parent.isEmpty()) {
-                    labels.add("⬆  上一级");
-                    paths.add(listing.parent);
-                }
-                for (String[] dir : listing.dirs) {
-                    labels.add(dir[0]);
-                    paths.add(dir[1]);
-                }
-                new android.app.AlertDialog.Builder(KiluxAgentActivity.this)
-                    .setTitle(listing.path)
-                    .setItems(labels.toArray(new String[0]), (dialog, which) ->
-                        showDirPicker(paths.get(which)))
-                    .setNeutralButton("在此新建会话", (dialog, which) ->
-                        createSessionIn(listing.path))
-                    .setNegativeButton("取消", null)
-                    .show();
-            }
-
-            @Override
-            public void onError(String message) {
-                toast("读目录失败：" + message);
             }
         });
     }
@@ -2313,6 +2268,7 @@ public class KiluxAgentActivity extends AppCompatActivity
         private final java.util.Set<String> collapsed = new java.util.HashSet<>();
         private final java.util.Map<String, Integer> manualOrder = new java.util.HashMap<>();
         private String current = "";
+        private String pendingWorkspace = "";
         private String filterText = "";
         private int groupBy = KiluxViewOptionsMenu.GROUP_WORKSPACE;
         private int orderBy = KiluxViewOptionsMenu.ORDER_UPDATED;
@@ -2346,6 +2302,13 @@ public class KiluxAgentActivity extends AppCompatActivity
             notifyDataSetChanged();
         }
 
+        /** 刚通过文件管理器选中的工作区：还没有会话时也要在侧栏露一行。 */
+        void setPendingWorkspace(String workspace) {
+            pendingWorkspace = workspace == null ? "" : workspace;
+            rebuild();
+            notifyDataSetChanged();
+        }
+
         void filter(String needle) {
             filterText = needle;
             rebuild();
@@ -2372,32 +2335,8 @@ public class KiluxAgentActivity extends AppCompatActivity
             }
         }
 
-        /** 路径最后一段，DSH 的「按工作区」标题。 */
-        private String lastSegment(KiluxClient.SessionRow row) {
-            String name = row.workspace.isEmpty() ? "workspace" : row.workspace;
-            int slash = name.lastIndexOf('/');
-            return slash >= 0 ? name.substring(slash + 1) : name;
-        }
-
-        /** 相对 home 的路径（`~` / `~/kilux-workspace`），DSH 的「按工作区树」标题。 */
-        private String relativePath(KiluxClient.SessionRow row) {
-            String workspace = row.workspace;
-            if (workspace.isEmpty()) return "workspace";
-            String home = com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH;
-            if (workspace.equals(home)) return "~";
-            if (workspace.startsWith(home + "/")) return "~/" + workspace.substring(home.length() + 1);
-            return workspace;
-        }
-
         private String groupKey(KiluxClient.SessionRow row) {
-            switch (groupBy) {
-                case KiluxViewOptionsMenu.GROUP_TREE:
-                    return relativePath(row);
-                case KiluxViewOptionsMenu.GROUP_FLAT:
-                    return "";
-                default:
-                    return lastSegment(row);
-            }
+            return KiluxWorkspaceGroups.groupKey(row.workspace, groupBy);
         }
 
         private int treeDepth(String label) {
@@ -2455,19 +2394,29 @@ public class KiluxAgentActivity extends AppCompatActivity
                 groups.computeIfAbsent(groupKey(row), key -> new ArrayList<>()).add(row);
             }
             List<String> keys = new ArrayList<>(groups.keySet());
+            // 刚选的工作区可能还没有会话（空会话被内核隐藏），补一行标题让它可见。
+            String pendingKey = "";
+            if (filterText.isEmpty()
+                && KiluxWorkspaceGroups.needsHeader(workspacesOf(rows), pendingWorkspace)) {
+                pendingKey = KiluxWorkspaceGroups.groupKey(pendingWorkspace, groupBy);
+                if (!keys.contains(pendingKey)) keys.add(pendingKey);
+            }
             if (groupBy == KiluxViewOptionsMenu.GROUP_TREE) {
                 // 父目录排在子目录前，读起来才是树。
                 keys.sort(String::compareTo);
             }
             for (String key : keys) {
                 List<KiluxClient.SessionRow> members = groups.get(key);
+                if (members == null) {
+                    String label = labelFor(pendingWorkspace);
+                    entries.add(new GroupHeader(key, label,
+                        groupBy == KiluxViewOptionsMenu.GROUP_TREE ? treeDepth(label) : 0,
+                        pendingWorkspace));
+                    continue;
+                }
                 members.sort(this::compareRows);
                 KiluxClient.SessionRow first = members.get(0);
-                String baseLabel = groupBy == KiluxViewOptionsMenu.GROUP_TREE
-                    ? relativePath(first) : lastSegment(first);
-                String alias = workspaceAlias(first.workspace);
-                String label = groupBy == KiluxViewOptionsMenu.GROUP_TREE || alias.isEmpty()
-                    ? baseLabel : alias;
+                String label = labelFor(first.workspace);
                 entries.add(new GroupHeader(key, label,
                     groupBy == KiluxViewOptionsMenu.GROUP_TREE ? treeDepth(label) : 0,
                     first.workspace));
@@ -2476,6 +2425,23 @@ public class KiluxAgentActivity extends AppCompatActivity
                     entries.addAll(members);
                 }
             }
+        }
+
+        private List<String> workspacesOf(List<KiluxClient.SessionRow> source) {
+            List<String> paths = new ArrayList<>();
+            for (KiluxClient.SessionRow row : source) {
+                if (!row.workspace.isEmpty()) paths.add(row.workspace);
+            }
+            return paths;
+        }
+
+        /** 分组标题：树视图用相对 home 的路径，其余视图用段名，有别名时用别名。 */
+        private String labelFor(String workspace) {
+            String base = groupBy == KiluxViewOptionsMenu.GROUP_TREE
+                ? KiluxWorkspaceGroups.relativePath(workspace)
+                : KiluxWorkspaceGroups.lastSegment(workspace);
+            String alias = workspaceAlias(workspace);
+            return groupBy == KiluxViewOptionsMenu.GROUP_TREE || alias.isEmpty() ? base : alias;
         }
 
         /** 拖动换位：只允许同一分组、同一置顶段内的会话互换，并记住新顺序。 */
