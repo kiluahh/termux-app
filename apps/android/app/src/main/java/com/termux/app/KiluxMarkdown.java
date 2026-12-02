@@ -279,7 +279,9 @@ final class KiluxMarkdown {
             }
             int link = source.indexOf('[', index);
             int strike = source.indexOf("~~", index);
-            int next = minIndex(tick, minIndex(bold, minIndex(italic, minIndex(link, strike))));
+            int url = nextUrlStart(source, index);
+            int next = minIndex(tick,
+                minIndex(bold, minIndex(italic, minIndex(link, minIndex(strike, url)))));
             if (next < 0) {
                 out.append(source.substring(index));
                 break;
@@ -310,6 +312,15 @@ final class KiluxMarkdown {
                 out.setSpan(new StyleSpan(Typeface.BOLD), start, out.length(),
                     Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 index = end + 1;
+            } else if (next == url) {
+                int end = urlEnd(source, next);
+                int start = out.length();
+                out.append(source, next, end);
+                out.setSpan(new ForegroundColorSpan(LINK), start, out.length(),
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                out.setSpan(new StyleSpan(Typeface.BOLD), start, out.length(),
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                index = end;
             } else if (next == tick) {
                 int close = source.indexOf('`', next + 1);
                 if (close < 0) {
@@ -351,6 +362,35 @@ final class KiluxMarkdown {
         restoreEscapes(out);
         return out;
     }
+
+    /** 裸网址（`http://` / `https://`）的起点；没有就返回 -1。 */
+    private static int nextUrlStart(String source, int from) {
+        return minIndex(source.indexOf("http://", from), source.indexOf("https://", from));
+    }
+
+    /**
+     * 网址的结尾：遇到空白或成对符号就停，再把句末标点退回去——
+     * `见 https://example.com/x.` 里的句号属于句子。
+     */
+    private static int urlEnd(String source, int start) {
+        int end = start;
+        while (end < source.length()) {
+            char current = source.charAt(end);
+            if (Character.isWhitespace(current) || current == '<' || current == '>'
+                || current == '"' || current == '\''
+                || URL_STOP_PUNCTUATION.indexOf(current) >= 0) break;
+            end += 1;
+        }
+        while (end > start && TRAILING_URL_PUNCTUATION.indexOf(source.charAt(end - 1)) >= 0) {
+            end -= 1;
+        }
+        return end;
+    }
+
+    /** 中文排版里网址后面常常不留空格，标点也得当成网址的终点。 */
+    private static final String URL_STOP_PUNCTUATION = "。，！？；：、（）【】《》「」『』“”‘’…—";
+
+    private static final String TRAILING_URL_PUNCTUATION = ".,;:!?)]}'\u3002\uff0c\uff01\uff1f\uff1b\uff1a\uff09\u3001\u300b\u3011\u201d\u2019";
 
     private static int minIndex(int left, int right) {
         if (left < 0) return right;
