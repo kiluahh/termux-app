@@ -1181,9 +1181,7 @@ public class KiluxAgentActivity extends AppCompatActivity
                         workspaces.add(row.workspace);
                     }
                 }
-                for (String workspace : workspaces) {
-                    KiluxWorkspaceStore.rememberCreated(KiluxAgentActivity.this, workspace);
-                }
+                KiluxWorkspaceStore.normalizeCreated(KiluxAgentActivity.this, workspaces);
                 KiluxWorkspaceStore.save(KiluxAgentActivity.this, workspaces);
                 sessionAdapter.setWorkspaces(workspaces);
                 sessionAdapter.setPinnedWorkspaces(KiluxWorkspaceStore.pinned(KiluxAgentActivity.this));

@@ -82,6 +82,38 @@ public class KiluxWorkspaceStoreTest {
         assertTrue(KiluxWorkspaceStore.created(context()).containsKey("/b"));
     }
 
+    /** 同一批里加入的工作区也要有先后，否则排序时它们全等，看起来「没有变化」。 */
+    @Test
+    public void creation_time_is_strictly_increasing_in_add_order() {
+        KiluxWorkspaceStore.clear(context());
+        KiluxWorkspaceStore.add(context(), "/a");
+        KiluxWorkspaceStore.add(context(), "/b");
+        KiluxWorkspaceStore.add(context(), "/c");
+        java.util.Map<String, Long> created = KiluxWorkspaceStore.created(context());
+        assertTrue(created.get("/a") < created.get("/b"));
+        assertTrue(created.get("/b") < created.get("/c"));
+    }
+
+    /** 老数据里时间相同的，刷新时按列表顺序重新拉开。 */
+    @Test
+    public void normalize_repairs_equal_timestamps() {
+        KiluxWorkspaceStore.clear(context());
+        KiluxWorkspaceStore.add(context(), "/a");
+        KiluxWorkspaceStore.add(context(), "/b");
+        // 直接写死相同时间，模拟旧版本留下的数据。
+        org.json.JSONObject raw = new org.json.JSONObject();
+        try {
+            raw.put("/a", 100L);
+            raw.put("/b", 100L);
+        } catch (org.json.JSONException error) {
+            throw new AssertionError(error);
+        }
+        KiluxPrefs.put(context(), "workspace_created", raw.toString());
+        KiluxWorkspaceStore.normalizeCreated(context(), Arrays.asList("/a", "/b"));
+        java.util.Map<String, Long> after = KiluxWorkspaceStore.created(context());
+        assertTrue(after.get("/a") < after.get("/b"));
+    }
+
     @Test
     public void order_by_creation_time_puts_the_newest_first() {
         java.util.Map<String, Long> created = new java.util.HashMap<>();

@@ -78,13 +78,38 @@ final class KiluxWorkspaceStore {
         return out;
     }
 
-    /** 只在第一次见到这个工作区时记时间，重复添加不覆盖。 */
+    /** 只在第一次见到这个工作区时记时间，重复添加不覆盖；同一毫秒内也要拉开先后。 */
     static void rememberCreated(Context context, String workspace) {
         if (workspace == null || workspace.isEmpty()) return;
         java.util.Map<String, Long> created = created(context);
         if (created.containsKey(workspace)) return;
-        created.put(workspace, System.currentTimeMillis());
+        long value = System.currentTimeMillis();
+        for (long existing : created.values()) {
+            if (value <= existing) value = existing + 1;
+        }
+        created.put(workspace, value);
         saveCreated(context, created);
+    }
+
+    /**
+     * 刷新时修一遍创建时间：老版本可能在同一毫秒里把一批工作区都记上，
+     * 时间全等时排序看不出变化，这里按列表顺序重新拉开。
+     */
+    static void normalizeCreated(Context context, List<String> workspaces) {
+        java.util.Map<String, Long> created = created(context);
+        boolean changed = false;
+        long last = Long.MIN_VALUE;
+        for (String workspace : workspaces) {
+            if (workspace == null || workspace.isEmpty()) continue;
+            Long value = created.get(workspace);
+            if (value == null || value <= last) {
+                value = last == Long.MIN_VALUE ? System.currentTimeMillis() : last + 1;
+                created.put(workspace, value);
+                changed = true;
+            }
+            last = value;
+        }
+        if (changed) saveCreated(context, created);
     }
 
     private static void saveCreated(Context context, java.util.Map<String, Long> created) {
