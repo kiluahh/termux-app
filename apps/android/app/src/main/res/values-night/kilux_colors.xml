@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Kilux 界面基础色（深色）。 -->
-<resources>
-    <color name="kilux_page">#FF1B1B1C</color>
-    <color name="kilux_text">#FFF9FAFB</color>
-</resources>

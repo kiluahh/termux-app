@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Kilux 界面基础色：文件管理器标题栏/按钮。 -->
-<resources>
-    <color name="kilux_page">#FFFFFFFF</color>
-    <color name="kilux_text">#FF0F1115</color>
-</resources>

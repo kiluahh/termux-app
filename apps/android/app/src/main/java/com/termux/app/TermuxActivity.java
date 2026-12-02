@@ -473,19 +473,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
 
     private void setActivityTheme() {
-        // Kilux 的外观偏好优先：从 Agent 进入终端再返回时，两边不能一边深一边浅。
-        String appearance = KiluxTheme.appearanceName(this);
-        if ("system".equals(appearance)) {
-            TermuxThemeUtils.setAppNightMode(mProperties.getNightMode());
-            appearance = NightMode.getAppNightMode().getName();
-        } else {
-            TermuxThemeUtils.setAppNightMode(appearance);
-        }
+        // Update NightMode.APP_NIGHT_MODE
+        TermuxThemeUtils.setAppNightMode(mProperties.getNightMode());
 
         // Set activity night mode. If NightMode.SYSTEM is set, then android will automatically
         // trigger recreation of activity when uiMode/dark mode configuration is changed so that
         // day or night theme takes affect.
-        AppCompatActivityUtils.setNightMode(this, appearance, true);
+        AppCompatActivityUtils.setNightMode(this, NightMode.getAppNightMode().getName(), true);
     }
 
     @SuppressLint("RtlHardcoded")
@@ -1060,10 +1054,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mExtraKeysView.reload(mTermuxTerminalExtraKeys.getExtraKeysInfo(), mTerminalToolbarDefaultHeight);
             }
 
-            // Update NightMode.APP_NIGHT_MODE; Kilux 外观偏好优先。
-            String appearance = KiluxTheme.appearanceName(this);
-            TermuxThemeUtils.setAppNightMode("system".equals(appearance)
-                ? mProperties.getNightMode() : appearance);
+            // Update NightMode.APP_NIGHT_MODE
+            TermuxThemeUtils.setAppNightMode(mProperties.getNightMode());
         }
 
         setTerminalToolbarHeight();

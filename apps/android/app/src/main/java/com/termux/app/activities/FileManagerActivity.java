@@ -39,14 +39,8 @@ import java.util.Stack;
 
 public class FileManagerActivity extends AppCompatActivity {
 
-    /** 打开时直接进入的目录（会话所在工作区）。 */
+    /** 打开时直接进入的目录。 */
     public static final String EXTRA_START_DIR = "com.termux.app.extra.START_DIR";
-
-    /** 选择工作区模式：显示底栏，确认后把当前目录回传给调用方。 */
-    public static final String EXTRA_PICK_DIR = "com.termux.app.extra.PICK_DIR";
-
-    /** 回传给调用方的目录绝对路径。 */
-    public static final String EXTRA_PICKED_PATH = "com.termux.app.extra.PICKED_PATH";
 
     private RecyclerView fileList;
     private LinearLayout breadcrumbContainer;
@@ -57,7 +51,6 @@ public class FileManagerActivity extends AppCompatActivity {
     private boolean clipBoardIsCut;
     private SearchView searchView;
     private String searchQuery = "";
-    private boolean pickDir;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -84,13 +77,6 @@ public class FileManagerActivity extends AppCompatActivity {
         adapter.setOnItemLongClickListener(this::onItemLongClick);
         fileList.setAdapter(adapter);
 
-        pickDir = getIntent() != null && getIntent().getBooleanExtra(EXTRA_PICK_DIR, false);
-        View pickBar = findViewById(R.id.kilux_pick_bar);
-        if (pickBar != null) {
-            pickBar.setVisibility(pickDir ? View.VISIBLE : View.GONE);
-            pickBar.findViewById(R.id.kilux_pick_confirm).setOnClickListener(v -> confirmPick());
-        }
-
         File root = TermuxConstants.TERMUX_HOME_DIR;
         String startDir = getIntent() == null ? null : getIntent().getStringExtra(EXTRA_START_DIR);
         if (startDir != null && !startDir.isEmpty()) {
@@ -104,22 +90,6 @@ public class FileManagerActivity extends AppCompatActivity {
         }
         navigateTo(root);
         setTitle(getString(R.string.title_file_manager));
-    }
-
-    /**
-     * 当前目录就当作工作区回传。这里给的是 {@link File#getAbsolutePath()}，
-     * 内核拿到的和屏幕上看到的字符串是同一个，不需要再从 SAF 的 URI 倒推。
-     */
-    private void confirmPick() {
-        if (!pickDir) return;
-        if (currentDir == null || !currentDir.isDirectory()) {
-            Toast.makeText(this, "目录不存在", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        Intent result = new Intent();
-        result.putExtra(EXTRA_PICKED_PATH, currentDir.getAbsolutePath());
-        setResult(RESULT_OK, result);
-        finish();
     }
 
     private void navigateTo(File dir) {
